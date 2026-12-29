@@ -220,6 +220,9 @@ final class AppModel {
             data.transactions[i].fxToEUR = (data.transactions[i].totalCurrency == "EUR") ? nil : rate
         }
         commit()
+        // "Use ECB Rate" needs the ECB rate for those dates, which may never have been fetched
+        // (e.g. every trade in that currency previously had its own rate).
+        if rate == nil { Task { await fetchFX() } }
     }
 
     // MARK: Edits

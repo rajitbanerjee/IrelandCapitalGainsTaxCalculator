@@ -5,6 +5,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- "Use ECB Rate" now fetches the ECB rate when it isn't cached yet, instead of showing "missing".
+
 ## [1.2.0] - 2026-12-29
 
 ### Added
