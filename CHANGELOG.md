@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
+### Added
+- Data → Restore from Backup… (also in Settings → Data): lists backups newest first with their time and
+  transaction count, and restores the one you pick. Your current data is backed up first, ⌘Z undoes it,
+  and fetched exchange rates are kept.
+
 ## [1.5.0] - 2026-12-29
 
 ### Changed
