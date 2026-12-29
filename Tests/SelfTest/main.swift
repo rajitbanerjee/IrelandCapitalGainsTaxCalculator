@@ -156,6 +156,27 @@ do {
     expect(close(year(r, 2026).computation.taxable, 730) && year(r, 2026).dueBy15Dec == 241, "fixture 2026: €241 due 15 Dec (240.90 rounded up)")
 }
 
+// 11b. Storage: missing file, round trip through coordinated write/read, corrupt file is an error (never silently empty).
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cgt-selftest-\(UUID().uuidString)")
+    try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    setenv("CGT_DATA_DIR", dir.path, 1)
+    if case .some(.none) = try? DataStore.peek(dir) { expect(true, "storage: no data file reads as nil") }
+    else { expect(false, "storage: no data file reads as nil") }
+    var app = AppData()
+    app.merge(try! T212Importer.parse(text: header + "\nMarket buy,2026-01-05 09:00:00,IE0000000001,AAA,A plc,EOF1,10,1000,EUR", source: "t", startSeq: 0))
+    try! DataStore.save(app)
+    expect((try? DataStore.load())?.transactions.count == 1, "storage: save then load round-trips")
+    try! Data("{ not json".utf8).write(to: DataStore.dataFile(in: dir))
+    do { _ = try DataStore.peek(dir); expect(false, "storage: corrupt data file throws") }
+    catch { expect(true, "storage: corrupt data file throws") }
+    unsetenv("CGT_DATA_DIR")
+}
+
+// 11c. Trade times are shown in UTC (as in Trading 212 exports), even in Irish summer time.
+expect(IrishDates.format(IrishDates.parseTimestamp("2026-07-01 07:00:38")!) == "2026-07-01 07:00", "dates: shown in UTC")
+
 // 12. Your own data (optional): cgt-selftest path/to/history.csv
 //     Reports the annual figures and fails if there are any error-level checks.
 if CommandLine.arguments.count > 1 {

@@ -81,25 +81,43 @@ public enum DataStore {
         (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
 
-    /// Reads a data file without making it current (to preview a folder before switching).
-    public static func peek(_ dir: URL) -> AppData? {
-        guard let d = try? Data(contentsOf: dataFile(in: dir)) else { return nil }
-        return try? JSONDecoder.cgt.decode(AppData.self, from: d)
+    /// Reads the data file in `dir` without making it current. Returns nil if there is no data file;
+    /// throws if it exists but can't be read or decoded. Blocks while a cloud drive downloads the file,
+    /// so call it off the main thread.
+    public static func peek(_ dir: URL) throws -> AppData? {
+        guard let d = try coordinatedRead(dataFile(in: dir)) else { return nil }
+        return try JSONDecoder.cgt.decode(AppData.self, from: d)
+    }
+
+    /// Reads a file through NSFileCoordinator, so cloud-drive placeholders (Google Drive, iCloud Drive,
+    /// Dropbox) are downloaded before reading. Returns nil if the file doesn't exist.
+    static func coordinatedRead(_ url: URL) throws -> Data? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        var result: Result<Data, Error> = .failure(CocoaError(.fileReadUnknown))
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { u in
+            result = Result { try Data(contentsOf: u) }
+        }
+        if let coordinationError { throw coordinationError }
+        return try result.get()
     }
 
     public static var file: URL { dataFile(in: directory) }
     static var backups: URL { directory.appendingPathComponent("Backups", isDirectory: true) }
 
     public static func load() throws -> AppData {
-        guard FileManager.default.fileExists(atPath: file.path) else { return AppData() }
-        let data = try Data(contentsOf: file)
-        return try JSONDecoder.cgt.decode(AppData.self, from: data)
+        try peek(directory) ?? AppData()
     }
 
     public static func save(_ app: AppData) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try JSONEncoder.cgt.encode(app)
-        try data.write(to: file, options: .atomic)
+        var writeError: Error?
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: file, options: .forReplacing, error: &coordinationError) { u in
+            do { try data.write(to: u, options: .atomic) } catch { writeError = error }
+        }
+        if let e = coordinationError ?? writeError { throw e }
     }
 
     /// Copies the current data file into Backups/ (keeps the newest 30).
