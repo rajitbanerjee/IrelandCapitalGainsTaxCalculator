@@ -29,12 +29,20 @@ A native macOS app: drop in your CSVs, see what you owe and when.
 
 <table>
 <tr>
-<td width="62%"><img src="docs/images/dashboard.png" alt="Dashboard showing CGT due, the 15 Dec and 31 Jan amounts and the full calculation"></td>
-<td><img src="docs/images/sale-details.png" alt="Sale details panel showing a sale matched under the 4-week rule and FIFO"></td>
+<td width="50%"><img src="docs/images/dashboard.png" alt="Dashboard showing CGT due, the 15 Dec and 31 Jan amounts, the full calculation, payments and all years"></td>
+<td width="50%"><img src="docs/images/disposals.png" alt="Disposals table with sale details open, showing a sale matched under the 4-week rule and FIFO"></td>
 </tr>
 <tr>
-<td align="center"><sub>Dashboard: what you owe and how it was worked out</sub></td>
-<td align="center"><sub>Sale details: which purchases were matched</sub></td>
+<td align="center"><sub><b>Dashboard</b>: what you owe, when, and how it was worked out</sub></td>
+<td align="center"><sub><b>Disposals</b>: every sale, with the purchases it was matched against</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/holdings.png" alt="Holdings table listing the remaining share lots with cost per share"></td>
+<td width="50%"><img src="docs/images/transactions.png" alt="Transactions table with filters for buys, sales and items needing attention"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Holdings</b>: shares still held, by purchase lot</sub></td>
+<td align="center"><sub><b>Transactions</b>: everything imported, searchable and filterable</sub></td>
 </tr>
 </table>
 
