@@ -1,0 +1,241 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+import CGTEngine
+
+@main
+struct IrelandCGTCalculatorApp: App {
+    @State private var model = AppModel()
+
+    init() { NSApplication.shared.setActivationPolicy(.regular) }
+
+    var body: some Scene {
+        WindowGroup(AppInfo.name) {
+            ContentView()
+                .environment(model)
+                .frame(minWidth: 1050, minHeight: 650)
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Import Trading 212 CSV…") { model.showImporter = true }
+                    .keyboardShortcut("o")
+                Button("Export CSVs…") { model.export() }
+                    .keyboardShortcut("e")
+                    .disabled(model.data.transactions.isEmpty)
+            }
+            CommandGroup(after: .undoRedo) {
+                Button(model.undoLabel.map { "Undo \($0.capitalized)" } ?? "Undo Last Change") { model.undo() }
+                    .keyboardShortcut("z", modifiers: [.command, .option])
+                    .disabled(model.undoLabel == nil)
+            }
+            CommandGroup(before: .sidebar) {
+                ForEach(Array(Pane.allCases.enumerated()), id: \.element) { i, p in
+                    Button(p.rawValue) { model.pane = p }
+                        .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+                }
+                Divider()
+            }
+            CommandMenu("Data") {
+                Button("Fetch Missing Exchange Rates") { Task { await model.fetchFX() } }
+                    .disabled(model.busy)
+                Divider()
+                Button("Choose Data Folder…") { model.chooseDataFolder() }
+                Button("Show Data Folder in Finder") { model.revealDataFolder() }
+            }
+            CommandGroup(replacing: .help) {
+                Button("\(AppInfo.name) Guide") { model.pane = .home }
+                    .keyboardShortcut("?", modifiers: .command)
+            }
+        }
+        Settings {
+            SettingsView().environment(model).frame(width: 600)
+        }
+    }
+}
+
+enum AppInfo {
+    static let name = "Ireland Capital Gains Tax Calculator"
+}
+
+enum Pane: String, CaseIterable, Identifiable {
+    case home = "Home", dashboard = "Dashboard", disposals = "Disposals", holdings = "Holdings",
+         transactions = "Transactions", checks = "Checks"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .home: return "house"
+        case .dashboard: return "eurosign.circle"
+        case .disposals: return "arrow.up.right.square"
+        case .holdings: return "tray.full"
+        case .transactions: return "list.bullet.rectangle"
+        case .checks: return "checkmark.shield"
+        }
+    }
+    static let groups: [(String, [Pane])] = [
+        ("Overview", [.home, .dashboard]),
+        ("Records", [.disposals, .holdings, .transactions]),
+        ("Review", [.checks]),
+    ]
+}
+
+struct ContentView: View {
+    @Environment(AppModel.self) private var model
+    @State private var dropTargeted = false
+
+    var body: some View {
+        @Bindable var model = model
+        let pane = Binding<Pane?>(get: { model.pane }, set: { if let p = $0 { model.pane = p } })
+        NavigationSplitView {
+            List(selection: pane) {
+                ForEach(Pane.groups, id: \.0) { title, panes in
+                    Section(title) {
+                        ForEach(panes) { p in
+                            Label {
+                                HStack {
+                                    Text(p.rawValue)
+                                    if p == .checks { Spacer(); ChecksBadge() }
+                                }
+                            } icon: { Image(systemName: p.icon) }
+                            .tag(p)
+                        }
+                    }
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
+        } detail: {
+            VStack(spacing: 0) {
+                if let err = model.loadError {
+                    Label(err, systemImage: "xmark.octagon.fill")
+                        .foregroundStyle(.white).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(.red)
+                }
+                if let b = model.banner { BannerView(banner: b) }
+                Group {
+                    if model.pane == .home {
+                        HomeView(pane: pane)
+                    } else if model.data.transactions.isEmpty {
+                        EmptyStateView()
+                    } else {
+                        switch model.pane {
+                        case .home: HomeView(pane: pane)
+                        case .dashboard: DashboardView()
+                        case .disposals: DisposalsView()
+                        case .holdings: HoldingsView()
+                        case .transactions: TransactionsView()
+                        case .checks: ChecksView()
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                StatusBar()
+            }
+            .navigationTitle(model.pane.rawValue)
+            .navigationSubtitle(AppInfo.name)
+            .overlay {
+                if dropTargeted {
+                    RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
+                        .padding(6)
+                        .overlay(Label("Drop Trading 212 CSV files to import", systemImage: "square.and.arrow.down")
+                                    .font(.title2).padding()
+                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)))
+                }
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let csvs = urls.filter { ["csv", "txt"].contains($0.pathExtension.lowercased()) }
+            if csvs.isEmpty { model.show(.error, "Only CSV files can be imported. In Trading 212, use History → Export.") }
+            else { model.importFiles(csvs) }
+            return true
+        } isTargeted: { dropTargeted = $0 }
+        .fileImporter(isPresented: $model.showImporter,
+                      allowedContentTypes: [.commaSeparatedText, .plainText],
+                      allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { model.importFiles(urls) }
+        }
+        .sheet(isPresented: $model.showAdd) { AddTransactionSheet(prefill: model.addPrefill) }
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { model.showImporter = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                    .help("Import Trading 212 CSV exports (⌘O). Duplicates are skipped.")
+                Button { model.export() } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                    .help("Export Annual CGT, Disposals, Matching Detail and Holdings as CSV (⌘E)")
+                    .disabled(model.data.transactions.isEmpty)
+            }
+        }
+    }
+}
+
+struct BannerView: View {
+    @Environment(AppModel.self) private var model
+    let banner: Banner
+    var body: some View {
+        let (icon, tint): (String, Color) = {
+            switch banner.kind {
+            case .success: return ("checkmark.circle.fill", .green)
+            case .warning: return ("exclamationmark.triangle.fill", .orange)
+            case .error: return ("xmark.octagon.fill", .red)
+            }
+        }()
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(tint).font(.title3)
+            Text(banner.message).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Spacer()
+            if banner.showChecks { Button("Review Checks") { model.pane = .checks; model.banner = nil } }
+            if banner.canUndo && model.undoLabel != nil { Button("Undo") { model.undo() } }
+            Button { model.banner = nil } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless).help("Dismiss")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(tint.opacity(0.12))
+        .overlay(alignment: .bottom) { Divider() }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+struct ChecksBadge: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let errors = model.report.checks.filter { $0.severity == .error }.count
+        let warnings = model.report.checks.filter { $0.severity == .warning }.count
+        if errors > 0 {
+            Text("\(errors)").font(.caption.bold()).padding(.horizontal, 6).background(.red, in: Capsule()).foregroundStyle(.white)
+        } else if warnings > 0 {
+            Text("\(warnings)").font(.caption.bold()).padding(.horizontal, 6).background(.orange, in: Capsule()).foregroundStyle(.white)
+        } else {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+    }
+}
+
+struct StatusBar: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        HStack(spacing: 8) {
+            if model.busy { ProgressView().controlSize(.small) }
+            Text(model.status.isEmpty ? "\(model.data.transactions.count) transactions" : model.status)
+                .lineLimit(1).font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Button { model.revealDataFolder() } label: {
+                Label(model.dataDirectory.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), systemImage: "folder")
+                    .font(.callout).lineLimit(1).truncationMode(.middle)
+            }
+            .buttonStyle(.borderless).foregroundStyle(.secondary)
+            .help("Data folder. Click to show in Finder; change it in Settings (⌘,).")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(.bar)
+    }
+}
+
+struct EmptyStateView: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "doc.badge.plus").font(.system(size: 56)).foregroundStyle(.secondary)
+            Text("Import your transactions").font(.title)
+            Text("Drop Trading 212 CSV exports anywhere in this window, or click Import.\nFirst time? Import your full trading history first.\nSee Home for step-by-step instructions.")
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Button("Import CSV…") { model.showImporter = true }.controlSize(.large)
+        }
+        .padding(40)
+    }
+}
