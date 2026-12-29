@@ -5,6 +5,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Shorter README; details moved to `docs/USAGE.md`, `docs/TAX-RULES.md` and `docs/DEVELOPMENT.md`.
+
 ## [1.3.0] - 2026-12-29
 
 ### Changed
