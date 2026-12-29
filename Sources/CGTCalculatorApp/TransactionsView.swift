@@ -42,47 +42,51 @@ struct TransactionsView: View {
                 .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 420)
                 Spacer()
                 Text("\(rows.count) of \(model.data.transactions.count)").foregroundStyle(.secondary).monospacedDigit()
+                    .frame(minWidth: 90, alignment: .trailing)
                 Button("Add Transaction…") { model.addPrefill = nil; model.showAdd = true }
             }
             .padding(.horizontal).padding(.vertical, 10)
-            if rows.isEmpty {
-                ContentUnavailableView(filter == .attention ? "Nothing needs attention" : "No matching transactions",
-                                       systemImage: filter == .attention ? "checkmark.circle" : "magnifyingglass")
-            } else {
-                Table(rows, selection: $selection, sortOrder: $sortOrder) {
-                    TableColumn("Date (Irish time)", value: \.time) { t in Text(Fmt.date(t.time)) }.width(min: 110, ideal: 125)
-                    TableColumn("Action", value: \.action) { t in Text(t.action).foregroundStyle(t.kind == .other ? .orange : .primary) }
-                    TableColumn("Ticker", value: \.ticker) { t in Text(t.ticker).fontWeight(.medium) }.width(min: 50, ideal: 65)
-                    TableColumn("Name", value: \.name) { t in NameCell(name: t.name, excluded: model.data.treatments[t.isin] == .excluded) }
-                    TableColumn("Shares", value: \.shares) { t in Text(Fmt.num(t.shares)).monospacedDigit() }
-                    TableColumn("Total", value: \.total) { t in Text("\(Fmt.num(t.total, 2)) \(t.totalCurrency)").monospacedDigit() }
-                    TableColumn("FX to EUR") { t in
-                        Text(fxText(t)).monospacedDigit().foregroundStyle(t.fxToEUR != nil ? .blue : (fxText(t) == "missing" ? .red : .secondary))
-                            .help(t.fxToEUR != nil ? "Your rate" : "ECB reference rate")
-                    }
-                    TableColumn("EUR") { t in
-                        let e = model.eur(t)
-                        Text(t.kind == .buy || t.kind == .sell ? Fmt.eur(e) : "").monospacedDigit()
-                            .foregroundStyle(e == nil ? .red : .primary)
-                    }
+            Table(rows, selection: $selection, sortOrder: $sortOrder) {
+                TableColumn("Date (Irish time)", value: \.time) { t in Text(Fmt.date(t.time)) }.width(min: 110, ideal: 125)
+                TableColumn("Action", value: \.action) { t in Text(t.action).foregroundStyle(t.kind == .other ? .orange : .primary) }
+                TableColumn("Ticker", value: \.ticker) { t in Text(t.ticker).fontWeight(.medium) }.width(min: 50, ideal: 65)
+                TableColumn("Name", value: \.name) { t in NameCell(name: t.name, excluded: model.data.treatments[t.isin] == .excluded) }
+                TableColumn("Shares", value: \.shares) { t in Text(Fmt.num(t.shares)).monospacedDigit() }
+                TableColumn("Total", value: \.total) { t in Text("\(Fmt.num(t.total, 2)) \(t.totalCurrency)").monospacedDigit() }
+                TableColumn("FX to EUR") { t in
+                    Text(fxText(t)).monospacedDigit().foregroundStyle(t.fxToEUR != nil ? .blue : (fxText(t) == "missing" ? .red : .secondary))
+                        .help(t.fxToEUR != nil ? "Your rate" : "ECB reference rate")
                 }
-                .contextMenu(forSelectionType: Tx.ID.self) { ids in
-                    if !ids.isEmpty {
-                        let isins = Set(model.data.transactions.filter { ids.contains($0.id) }.map(\.isin))
-                        let allExcluded = isins.allSatisfy { model.data.treatments[$0] == .excluded }
-                        Button("Set FX Rate…") { fxSheet = ids }
-                        Button("Use ECB Rate") { model.setFX(ids, rate: nil) }
-                        Divider()
-                        if allExcluded {
-                            Button("Include in CGT") { model.setTreatment(isins: isins, .cgt) }
-                        } else {
-                            Button("Exclude from CGT (Fund / ETF)") { model.setTreatment(isins: isins, .excluded) }
-                        }
-                        Divider()
-                        Button("Delete…", role: .destructive) { confirmDelete = ids }
-                    }
+                TableColumn("EUR") { t in
+                    let e = model.eur(t)
+                    Text(t.kind == .buy || t.kind == .sell ? Fmt.eur(e) : "").monospacedDigit()
+                        .foregroundStyle(e == nil ? .red : .primary)
                 }
-                .onDeleteCommand { if !selection.isEmpty { confirmDelete = selection } }
+            }
+            .contextMenu(forSelectionType: Tx.ID.self) { ids in
+                if !ids.isEmpty {
+                    let isins = Set(model.data.transactions.filter { ids.contains($0.id) }.map(\.isin))
+                    let allExcluded = isins.allSatisfy { model.data.treatments[$0] == .excluded }
+                    Button("Set FX Rate…") { fxSheet = ids }
+                    Button("Use ECB Rate") { model.setFX(ids, rate: nil) }
+                    Divider()
+                    if allExcluded {
+                        Button("Include in CGT") { model.setTreatment(isins: isins, .cgt) }
+                    } else {
+                        Button("Exclude from CGT (Fund / ETF)") { model.setTreatment(isins: isins, .excluded) }
+                    }
+                    Divider()
+                    Button("Delete…", role: .destructive) { confirmDelete = ids }
+                }
+            }
+            .onDeleteCommand { if !selection.isEmpty { confirmDelete = selection } }
+            // Keep the table in place when nothing matches, so headers and column widths don't jump.
+            .overlay {
+                if rows.isEmpty {
+                    ContentUnavailableView(filter == .attention ? "Nothing needs attention" : "No matching transactions",
+                                           systemImage: filter == .attention ? "checkmark.circle" : "magnifyingglass")
+                        .allowsHitTesting(false)
+                }
             }
         }
         .searchable(text: $search, placement: .toolbar, prompt: "Ticker, ISIN, name or action")
