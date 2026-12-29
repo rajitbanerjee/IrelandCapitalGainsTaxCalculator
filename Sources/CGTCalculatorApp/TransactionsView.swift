@@ -48,19 +48,19 @@ struct TransactionsView: View {
             .padding(.horizontal).padding(.vertical, 10)
             Table(rows, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn("Date (Irish time)", value: \.time) { t in Text(Fmt.date(t.time)) }.width(min: 110, ideal: 125)
-                TableColumn("Action", value: \.action) { t in Text(t.action).foregroundStyle(t.kind == .other ? .orange : .primary) }
+                TableColumn("Action", value: \.action) { t in Text(t.action).foregroundStyle(t.kind == .other ? Color.caution : .primary) }
                 TableColumn("Ticker", value: \.ticker) { t in Text(t.ticker).fontWeight(.medium) }.width(min: 50, ideal: 65)
                 TableColumn("Name", value: \.name) { t in NameCell(name: t.name, excluded: model.data.treatments[t.isin] == .excluded) }
                 TableColumn("Shares", value: \.shares) { t in Text(Fmt.num(t.shares)).monospacedDigit() }
                 TableColumn("Total", value: \.total) { t in Text("\(Fmt.num(t.total, 2)) \(t.totalCurrency)").monospacedDigit() }
                 TableColumn("FX to EUR") { t in
-                    Text(fxText(t)).monospacedDigit().foregroundStyle(t.fxToEUR != nil ? .blue : (fxText(t) == "missing" ? .red : .secondary))
+                    Text(fxText(t)).monospacedDigit().foregroundStyle(t.fxToEUR != nil ? Color.info : (fxText(t) == "missing" ? Color.negative : .secondary))
                         .help(t.fxToEUR != nil ? "Your rate" : "ECB reference rate")
                 }
                 TableColumn("EUR") { t in
                     let e = model.eur(t)
                     Text(t.kind == .buy || t.kind == .sell ? Fmt.eur(e) : "").monospacedDigit()
-                        .foregroundStyle(e == nil ? .red : .primary)
+                        .foregroundStyle(e == nil ? Color.negative : .primary)
                 }
             }
             .contextMenu(forSelectionType: Tx.ID.self) { ids in
@@ -164,7 +164,7 @@ struct AddTransactionSheet: View {
                 Picker("Type", selection: $kind) {
                     Text("Buy").tag(TxKind.buy); Text("Sell").tag(TxKind.sell)
                 }.pickerStyle(.segmented)
-                DatePicker("Date & time", selection: $date)
+                LabeledContent("Date & time (Irish)") { ISODatePicker(label: "Date and time", date: $date, includeTime: true) }
                 TextField("ISIN", text: $isin)
                 TextField("Ticker", text: $ticker)
                 TextField("Name", text: $name)

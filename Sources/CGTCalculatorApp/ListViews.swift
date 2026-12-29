@@ -7,7 +7,8 @@ struct DisposalsView: View {
     @Environment(AppModel.self) private var model
     @State private var year: Int = 0 // 0 = all
     @State private var selection: Disposal.ID?
-    @State private var showDetails = true
+    /// Hidden until a sale is selected, so the screen opens calm and full-width.
+    @State private var showDetails = false
     @State private var sortOrder = [KeyPathComparator(\Disposal.time, order: .reverse)]
 
     var body: some View {
@@ -40,7 +41,7 @@ struct DisposalsView: View {
                 TableColumn("Flags") { d in
                     HStack(spacing: 4) {
                         ForEach(Tags.disposal(d), id: \.self) { t in
-                            Tag(text: t, tint: (t == "Unmatched shares" || t == "Missing FX") ? .red : .orange)
+                            Tag(text: t, tint: (t == "Unmatched shares" || t == "Missing FX") ? .negative : .caution)
                         }
                     }
                     .help(d.notes.isEmpty ? "No flags" : d.notes.joined(separator: "\n"))
@@ -111,7 +112,7 @@ struct DisposalInspectorContent: View {
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Color.caution.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -121,7 +122,7 @@ struct DisposalInspectorContent: View {
                                 HStack {
                                     Text(Fmt.date(a.buyTime)).appFont(.headline)
                                     Spacer()
-                                    if a.withinFourWeeksBefore { Tag(text: "4-week rule", tint: .orange) } else { Tag(text: "FIFO") }
+                                    if a.withinFourWeeksBefore { Tag(text: "4-week rule", tint: .caution) } else { Tag(text: "FIFO") }
                                 }
                                 HStack {
                                     Text("\(Fmt.num(a.shares)) × \(a.unitCostEUR.map { String(format: "€%.4f", $0) } ?? "-")")
@@ -135,7 +136,7 @@ struct DisposalInspectorContent: View {
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(.separator))
                         }
                         if d.allocations.isEmpty {
-                            Text("No purchases matched.").foregroundStyle(.red)
+                            Text("No purchases matched.").foregroundStyle(Color.negative)
                         }
                     }
                 }
@@ -224,7 +225,7 @@ struct ChecksView: View {
         switch s { case .error: "xmark.octagon.fill"; case .warning: "exclamationmark.triangle.fill"; case .info: "checkmark.circle.fill" }
     }
     func color(_ s: Severity) -> Color {
-        switch s { case .error: .red; case .warning: .orange; case .info: .green }
+        switch s { case .error: .negative; case .warning: .caution; case .info: .positive }
     }
     func label(_ s: Severity) -> String {
         switch s { case .error: "Error"; case .warning: "Warning"; case .info: "OK" }

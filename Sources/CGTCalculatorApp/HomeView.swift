@@ -84,6 +84,7 @@ struct HomeContent: View {
                 StepCard(n: 3, icon: "checkmark.shield", title: "Check", text: "Fix anything in Checks")
                 StepCard(n: 4, icon: "eurosign.circle", title: "Pay", text: "Pay on ROS, then record it")
             }
+            .fixedSize(horizontal: false, vertical: true) // equal-height cards
         }
     }
 
@@ -164,7 +165,7 @@ private struct StatusCard<Actions: View>: View {
                 Image(systemName: icon).font(.system(size: 22)).foregroundStyle(Color.accentColor)
                 Spacer()
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20)).foregroundStyle(done ? .green : .secondary)
+                    .font(.system(size: 20)).foregroundStyle(done ? Color.positive : .secondary)
                     .accessibilityLabel(done ? "Done" : "To do")
             }
             Text(title).appFont(.statSmall).lineLimit(1).minimumScaleFactor(0.7)
@@ -173,7 +174,7 @@ private struct StatusCard<Actions: View>: View {
             HStack { actions() }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 170, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
     }
 }
@@ -192,7 +193,7 @@ private struct StepCard: View {
             Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
@@ -212,22 +213,42 @@ private struct DateTile: View {
     }
 }
 
+/// Expandable help row. Content lines up with the title text (not the chevron), and respects Reduce Motion.
 private struct Disclosure<Content: View>: View {
     let title: String
     @ViewBuilder let content: () -> Content
     @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
+
     var body: some View {
-        DisclosureGroup(isExpanded: $open) {
-            VStack(alignment: .leading, spacing: 8, content: content)
-                .padding(.vertical, 8).padding(.leading, 4)
-        } label: {
-            Text(title).appFont(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if reduceMotion { open.toggle() } else { withAnimation(.easeInOut(duration: 0.18)) { open.toggle() } }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                        .frame(width: 14)
+                    Text(title).appFont(.headline)
+                    Spacer()
+                }
+                .padding(.vertical, 12)
                 .contentShape(Rectangle())
-                .onTapGesture { withAnimation { open.toggle() } }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            .accessibilityHint(open ? "Collapse" : "Expand")
+
+            if open {
+                VStack(alignment: .leading, spacing: 10, content: content)
+                    .padding(.leading, 24)
+                    .padding(.bottom, 14)
+            }
         }
-        .padding(.vertical, 8)
     }
 }
 

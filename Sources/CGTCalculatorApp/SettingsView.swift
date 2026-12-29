@@ -42,7 +42,8 @@ struct SettingsView: View {
                         Text("%")
                         Button(role: .destructive) {
                             var n = s; n.rates.removeAll { $0.id == r.id }; model.updateSettings(n)
-                        } label: { Image(systemName: "minus.circle") }
+                        } label: { Image(systemName: "minus.circle").frame(width: 22, height: 22).contentShape(Rectangle()) }
+                        .accessibilityLabel("Remove rate from \(r.fromDay)")
                         .buttonStyle(.borderless).disabled(s.rates.count <= 1)
                     }
                 }
@@ -92,7 +93,8 @@ struct AddRateRow: View {
     @State private var rate: Double?
     var body: some View {
         HStack {
-            DatePicker("New rate from", selection: $date, displayedComponents: .date)
+            Text("New rate from")
+            ISODatePicker(label: "New rate start date", date: $date)
             TextField("Rate %", value: $rate, format: .number).frame(width: 60)
             Text("%")
             Button("Add") {

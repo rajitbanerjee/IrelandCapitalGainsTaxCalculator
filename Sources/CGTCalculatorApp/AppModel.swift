@@ -96,6 +96,9 @@ final class AppModel {
 
     func show(_ kind: Banner.Kind, _ message: String, canUndo: Bool = false, showChecks: Bool = false) {
         banner = Banner(kind: kind, message: message, canUndo: canUndo, showChecks: showChecks)
+        // Read the message out for VoiceOver users.
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     var errorCount: Int { report.checks.filter { $0.severity == .error }.count }
@@ -309,7 +312,7 @@ enum Fmt {
 extension Color {
     static func gain(_ x: Double?) -> Color {
         guard let x else { return .secondary }
-        return x > 0.005 ? .green : (x < -0.005 ? .red : .primary)
+        return x > 0.005 ? .positive : (x < -0.005 ? .negative : .primary)
     }
 }
 

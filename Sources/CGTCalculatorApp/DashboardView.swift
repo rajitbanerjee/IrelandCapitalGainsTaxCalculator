@@ -25,7 +25,7 @@ struct DashboardContent: View {
                         .labelsHidden().frame(width: 100)
                         Spacer()
                         if y.incomplete {
-                            Label("Incomplete: see Checks", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                            Label("Incomplete: see Checks", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.negative)
                         }
                     }
                     YearCards(y: y)
@@ -49,14 +49,14 @@ struct YearCards: View {
     var body: some View {
         let c = y.computation
         HStack(spacing: 14) {
-            Card(title: "CGT for \(String(y.year))", value: Fmt.whole(y.totalTax), tint: y.totalTax > 0 ? .orange : .green,
+            Card(title: "CGT for \(String(y.year))", value: Fmt.whole(y.totalTax), tint: y.totalTax > 0 ? .caution : .positive,
                  caption: c.net < 0 ? "Net loss, nothing due"
                     : (y.totalTax > 0 ? "Rounded up from \(Fmt.eur(y.exactTax))" : "Taxable \(Fmt.eur(c.taxable))"))
             Card(title: "Pay by 15 Dec \(String(y.year))", value: Fmt.whole(y.dueBy15Dec), tint: .primary,
                  caption: "Disposals Jan–Nov")
             Card(title: "Pay by 31 Jan \(String(y.year + 1))", value: Fmt.whole(y.dueBy31Jan), tint: .primary,
                  caption: "Disposals in December")
-            Card(title: "Losses carried forward", value: Fmt.eur(c.lossesCarriedForward), tint: .blue,
+            Card(title: "Losses carried forward", value: Fmt.eur(c.lossesCarriedForward), tint: .info,
                  caption: "Report on CG1 by 31 Oct \(String(y.year + 1))")
         }
     }
@@ -91,12 +91,12 @@ struct Breakdown: View {
                 Divider()
                 line("Net gain / (loss)", Fmt.eur(c.net), bold: true)
                 line("Losses brought forward", Fmt.eur(c.lossesBroughtForward))
-                line("  used this year", Fmt.eur(-c.lossesBroughtForwardUsed))
+                line("Losses brought forward used", Fmt.eur(-c.lossesBroughtForwardUsed))
                 line("Annual exemption used", Fmt.eur(-c.exemptionUsed))
                 Divider()
                 line("Taxable gain", Fmt.eur(c.taxable), bold: true)
                 ForEach(c.bands, id: \.rate) { b in
-                    line("  at \(Fmt.pct(b.rate)) (gains \(Fmt.eur(b.gains)))", "\(Fmt.eur(b.taxable)) → \(Fmt.eur(b.tax))")
+                    line("Taxed at \(Fmt.pct(b.rate)) (gains \(Fmt.eur(b.gains)))", "\(Fmt.eur(b.taxable)) → \(Fmt.eur(b.tax))")
                 }
                 Divider()
                 line("CGT (exact)", Fmt.eur(c.tax))
@@ -134,7 +134,7 @@ struct PaymentBox: View {
                 LabeledContent("Balance") {
                     Text(bal > 0.004 ? "\(Fmt.eur(bal)) to pay" : (bal < -0.004 ? "\(Fmt.eur(-bal)) overpaid" : "Settled"))
                         .fontWeight(.semibold).monospacedDigit()
-                        .foregroundStyle(bal > 0.004 ? .orange : .green)
+                        .foregroundStyle(bal > 0.004 ? Color.caution : Color.positive)
                 }
             }
             .padding(6)
@@ -156,11 +156,13 @@ struct DateField: View {
         LabeledContent(label) {
             HStack(spacing: 8) {
                 if let d = DateField.parse(value) {
-                    DatePicker("", selection: Binding(get: { d }, set: { value = DateField.format($0) }),
-                               displayedComponents: .date)
-                        .labelsHidden().datePickerStyle(.field)
-                    Button { value = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.borderless).help("Clear")
+                    ISODatePicker(label: label, date: Binding(get: { d }, set: { value = DateField.format($0) }))
+                    Button { value = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 22, height: 22).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless).help("Clear")
+                    .accessibilityLabel("Clear \(label.lowercased())")
                 } else {
                     Button("Set Date…") { value = DateField.format(Date()) }
                 }
@@ -188,13 +190,13 @@ struct AllYearsTable: View {
             TableColumn("Paid") { y in Text(Fmt.eur(model.payment(y.year).amountPaid ?? 0)).monospacedDigit() }
             TableColumn("Balance") { y in
                 let b = model.payment(y.year).balance(tax: y.totalTax)
-                Text(abs(b) < 0.005 ? "Settled" : Fmt.eur(b)).monospacedDigit().foregroundStyle(b > 0.004 ? .orange : .secondary)
+                Text(abs(b) < 0.005 ? "Settled" : Fmt.eur(b)).monospacedDigit().foregroundStyle(b > 0.004 ? Color.caution : .secondary)
             }
             TableColumn("Losses c/f") { y in Text(Fmt.eur(y.computation.lossesCarriedForward)).monospacedDigit() }
             TableColumn("Status") { y in
                 let tags = Tags.year(y)
                 Text(tags.isEmpty ? "OK" : tags.joined(separator: " · "))
-                    .foregroundStyle(y.incomplete ? .red : .secondary)
+                    .foregroundStyle(y.incomplete ? Color.negative : .secondary)
                     .help(y.notes.isEmpty ? "No issues" : y.notes.joined(separator: "\n"))
             }
             .width(min: 140, ideal: 200)

@@ -107,7 +107,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 if let err = model.loadError {
                     Label(err, systemImage: "xmark.octagon.fill")
-                        .foregroundStyle(.white).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(.red)
+                        .foregroundStyle(.white).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Color.negative)
                 }
                 if let b = model.banner { BannerView(banner: b) }
                 Group {
@@ -171,9 +171,9 @@ struct BannerView: View {
     var body: some View {
         let (icon, tint): (String, Color) = {
             switch banner.kind {
-            case .success: return ("checkmark.circle.fill", .green)
-            case .warning: return ("exclamationmark.triangle.fill", .orange)
-            case .error: return ("xmark.octagon.fill", .red)
+            case .success: return ("checkmark.circle.fill", .positive)
+            case .warning: return ("exclamationmark.triangle.fill", .caution)
+            case .error: return ("xmark.octagon.fill", .negative)
             }
         }()
         HStack(spacing: 10) {
@@ -182,8 +182,11 @@ struct BannerView: View {
             Spacer()
             if banner.showChecks { Button("Review Checks") { model.pane = .checks; model.banner = nil } }
             if banner.canUndo && model.undoLabel != nil { Button("Undo") { model.undo() } }
-            Button { model.banner = nil } label: { Image(systemName: "xmark") }
-                .buttonStyle(.borderless).help("Dismiss")
+            Button { model.banner = nil } label: {
+                Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless).help("Dismiss")
+            .accessibilityLabel("Dismiss message")
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
         .background(tint.opacity(0.12))
@@ -198,11 +201,14 @@ struct ChecksBadge: View {
         let errors = model.report.checks.filter { $0.severity == .error }.count
         let warnings = model.report.checks.filter { $0.severity == .warning }.count
         if errors > 0 {
-            Text("\(errors)").font(.caption.bold()).padding(.horizontal, 6).background(.red, in: Capsule()).foregroundStyle(.white)
+            Text("\(errors)").font(.caption.bold()).padding(.horizontal, 6).background(Color.negative, in: Capsule()).foregroundStyle(.white)
+                .accessibilityLabel("\(errors) errors")
         } else if warnings > 0 {
-            Text("\(warnings)").font(.caption.bold()).padding(.horizontal, 6).background(.orange, in: Capsule()).foregroundStyle(.white)
+            Text("\(warnings)").font(.caption.bold()).padding(.horizontal, 6).background(Color.caution, in: Capsule()).foregroundStyle(.white)
+                .accessibilityLabel("\(warnings) warnings")
         } else {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.positive)
+                .accessibilityLabel("No problems")
         }
     }
 }
