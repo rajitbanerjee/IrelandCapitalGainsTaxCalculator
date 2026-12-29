@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-29
+
 ### Changed
 - Undo is now a full undo/redo stack in the standard Edit menu: ⌘Z undoes changes one at a time
   (e.g. several "Use ECB Rate" clicks), ⇧⌘Z redoes. Covers imports, adding/deleting transactions,
