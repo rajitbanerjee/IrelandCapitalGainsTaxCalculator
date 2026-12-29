@@ -49,9 +49,13 @@ It runs entirely on your Mac. The only network request is to the European Centra
 
 Get the latest `.dmg` from [Releases](../../releases), open it and drag the app into **Applications**. It runs on Apple silicon and Intel Macs with macOS 14 or later.
 
-The app is ad-hoc signed, not notarised by Apple, so macOS blocks it the first time. To allow it:
-1. Open the app once and dismiss the warning.
-2. Go to **System Settings → Privacy & Security** and click **Open Anyway**.
+> [!IMPORTANT]
+> **First launch:** this is a custom app, not from the App Store, and it isn't notarised by Apple, so macOS blocks it the first time you open it. To allow it:
+> 1. Open the app once and click **Done** on the warning.
+> 2. Go to **System Settings → Privacy & Security** and scroll down to **Security**.
+> 3. Next to *"Ireland Capital Gains Tax Calculator" was blocked to protect your Mac*, click **Open Anyway**, then confirm with your password or Touch ID.
+>
+> You only need to do this once per install.
 
 Every push to `main` also builds a DMG, attached to the workflow run under **Actions → CI → Artifacts**.
 
