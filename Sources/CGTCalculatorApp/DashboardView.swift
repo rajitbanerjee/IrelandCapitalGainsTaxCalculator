@@ -82,7 +82,7 @@ struct Breakdown: View {
     let y: YearSummary
     var body: some View {
         let c = y.computation
-        GroupBox("Calculation") {
+        CardSection("Calculation") {
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
                 line("Disposals (CGT)", "\(y.disposalCount)" + (y.excludedCount > 0 ? "  (+\(y.excludedCount) excluded)" : ""))
                 line("Proceeds", Fmt.eur(y.proceeds))
@@ -124,7 +124,7 @@ struct PaymentBox: View {
     var body: some View {
         let p = model.payment(y.year)
         let bal = p.balance(tax: y.totalTax)
-        GroupBox("Payments & filing (your records)") {
+        CardSection("Payments & filing") {
             Form {
                 TextField("CGT paid (€)", value: binding(\.amountPaid), format: .number.precision(.fractionLength(0...2)))
                 DateField(label: "Date paid", value: binding(\.datePaid))

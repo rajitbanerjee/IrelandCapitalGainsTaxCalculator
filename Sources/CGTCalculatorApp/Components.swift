@@ -59,3 +59,21 @@ struct ISODatePicker: View {
         }
     }
 }
+
+// MARK: - Card container
+
+/// Titled rounded card used for grouped content (matches the Home and Dashboard cards).
+struct CardSection<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+    init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).appFont(.title3)
+            content()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
