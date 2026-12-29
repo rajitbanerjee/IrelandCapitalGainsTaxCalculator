@@ -58,10 +58,11 @@ Based on the Apple Human Interface Guidelines (macOS) and Nielsen Norman Group's
 | Error prevention | Duplicate-safe import, a data file that fails to load is never overwritten, IE/LU funds flagged for review. |
 | Recognition over recall | Built-in Home guide, short status tags with full-text tooltips, a "Needs attention" filter. |
 | Efficiency | Drag and drop, keyboard shortcuts, sortable columns, one-click fixes in Checks. |
+| Calm first view | Sale details inspector opens only when a sale is selected. |
 | Minimalist design | Repeated values hidden (only "Excluded" is shown, not "CGT" on every row; rate only in the calculation box). |
 | Help users recover from errors | Each check explains the problem and the fix, with a button where one exists. |
 | Help and documentation | Home screen, Help menu, README. |
-| Accessibility | System colours (light/dark), VoiceOver-combined summary cards, gains/losses shown by sign as well as colour. |
+| Accessibility | Text colours meet WCAG AA 4.5:1 in light mode (darker green/red/orange; system shades in dark mode). Adjustable text size. VoiceOver labels on icon-only buttons, combined summary cards, spoken banners. Click targets at least 22 pt. Respects Reduce Motion. Gains/losses shown by sign as well as colour. |
 
 ## Data model (`data.json`)
 
