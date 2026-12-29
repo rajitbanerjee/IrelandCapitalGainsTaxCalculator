@@ -15,6 +15,8 @@ struct SettingsView: View {
                     ForEach(TextSize.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                Text("Zoom with ⌘+ and ⌘−. ⌘0 returns to the default size.")
+                    .appFont(.callout).foregroundStyle(.secondary)
             }
             Section("Tax rules") {
                 TextField("Annual exemption (€)", value: Binding(

@@ -134,6 +134,7 @@ struct HomeContent: View {
                 Divider()
                 Disclosure("Keyboard shortcuts") {
                     Bullet("⌘O import · ⌘E export · ⌘1–⌘6 switch screens · ⌘, settings · ⌘? this guide")
+                    Bullet("⌘+ / ⌘− zoom in and out · ⌘0 default size · ⇧⌘R reload data")
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 4)

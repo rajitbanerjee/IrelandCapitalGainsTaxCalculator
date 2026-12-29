@@ -7,7 +7,10 @@ import CGTEngine
 struct IrelandCGTCalculatorApp: App {
     @State private var model = AppModel()
 
-    init() { NSApplication.shared.setActivationPolicy(.regular) }
+    init() {
+        NSApplication.shared.setActivationPolicy(.regular)
+        Zoom.installEqualsShortcut()
+    }
 
     var body: some Scene {
         WindowGroup(AppInfo.name) {
@@ -20,6 +23,7 @@ struct IrelandCGTCalculatorApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Import Trading 212 CSV…") { model.showImporter = true }
                     .keyboardShortcut("o")
+                    .disabled(model.loadingMessage != nil)
                 Button("Export CSVs…") { model.export() }
                     .keyboardShortcut("e")
                     .disabled(model.data.transactions.isEmpty)
@@ -36,12 +40,24 @@ struct IrelandCGTCalculatorApp: App {
                 }
                 Divider()
             }
+            CommandGroup(after: .sidebar) {
+                Divider()
+                Button("Zoom In") { Zoom.step(+1) }
+                    .keyboardShortcut("+", modifiers: .command)
+                Button("Zoom Out") { Zoom.step(-1) }
+                    .keyboardShortcut("-", modifiers: .command)
+                Button("Actual Size") { Zoom.reset() }
+                    .keyboardShortcut("0", modifiers: .command)
+            }
             CommandMenu("Data") {
                 Button("Fetch Missing Exchange Rates") { Task { await model.fetchFX() } }
                     .disabled(model.busy)
                 Divider()
                 Button("Choose Data Folder…") { model.chooseDataFolder() }
                 Button("Show Data Folder in Finder") { model.revealDataFolder() }
+                Button("Reload Data") { Task { await model.reloadFromDisk() } }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                    .disabled(model.loadingMessage != nil)
             }
             CommandGroup(replacing: .help) {
                 Button("\(AppInfo.name) Guide") { model.pane = .home }
@@ -50,6 +66,38 @@ struct IrelandCGTCalculatorApp: App {
         }
         Settings {
             SettingsView().environment(model).appFont(.body).frame(width: 640)
+        }
+    }
+}
+
+/// Covers the window while data is being read, so nothing can be edited (and saved over) mid-load.
+/// The spinner appears after a short delay so fast local loads don't flash.
+struct LoadingOverlay: View {
+    let message: String
+    @State private var visible = false
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.background.opacity(visible ? 0.6 : 0.01))
+            if visible {
+                VStack(spacing: 14) {
+                    ProgressView().controlSize(.large)
+                    Text(message).appFont(.title3)
+                    Text("If your data folder is in a cloud drive, this can take a moment while the file downloads.")
+                        .appFont(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .padding(28)
+                .frame(maxWidth: 420)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {}
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            withAnimation(.easeOut(duration: 0.15)) { visible = true }
         }
     }
 }
@@ -140,6 +188,9 @@ struct ContentView: View {
                                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)))
                 }
             }
+        }
+        .overlay {
+            if let message = model.loadingMessage { LoadingOverlay(message: message) }
         }
         .dropDestination(for: URL.self) { urls, _ in
             let csvs = urls.filter { ["csv", "txt"].contains($0.pathExtension.lowercased()) }

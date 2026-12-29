@@ -28,6 +28,8 @@ final class AppModel {
     }
     /// Set when the data file exists but couldn't be read; saving is disabled to avoid overwriting it.
     var loadError: String?
+    /// Non-nil while the data file is being read (shown as a blocking overlay; saving is paused).
+    var loadingMessage: String?
     var dataDirectory: URL = DataStore.directory
 
     private var undoStack: [(label: String, data: AppData)] = []
@@ -36,8 +38,10 @@ final class AppModel {
     var undoLabel: String? { undoStack.last?.label }
 
     init() {
-        load()
-        Task { await fetchFX() }
+        Task {
+            await load(message: "Loading your data…")
+            await fetchFX()
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadIfChangedOnDisk() }
         }
@@ -45,22 +49,74 @@ final class AppModel {
 
     // MARK: Persistence
 
-    private func load() {
-        dataDirectory = DataStore.directory
-        loadError = nil
-        do { data = try DataStore.load() }
-        catch {
+    /// Reads the current data folder off the main thread, with a loading overlay.
+    /// Never blocks the UI, even when a cloud drive has to download the file first.
+    private func load(message: String) async {
+        let dir = DataStore.directory
+        loadingMessage = message
+        defer { loadingMessage = nil }
+        do {
+            apply(try await Self.read(dir), from: dir)
+        } catch {
             data = AppData()
-            loadError = "Could not read \(DataStore.file.path): \(error.localizedDescription). Saving is disabled until this is fixed."
+            dataDirectory = dir
+            loadError = "Could not read \(DataStore.dataFile(in: dir).path): \(Self.describe(error)) Saving is paused so nothing is overwritten. Fix it, then choose Data → Reload Data."
+            recompute()
         }
+    }
+
+    private func apply(_ loaded: AppData?, from dir: URL) {
+        data = loaded ?? AppData()
+        dataDirectory = dir
+        loadError = nil
         lastSeenModification = DataStore.modificationDate
         recompute()
+    }
+
+    func reloadFromDisk() async {
+        guard loadingMessage == nil else { return }
+        await load(message: "Reloading your data…")
+        undoStack.removeAll()
+        if loadError == nil { show(.success, "Reloaded \(data.transactions.count) transactions from \(dataDirectory.lastPathComponent).") }
+        await fetchFX()
+    }
+
+    struct ReadTimeout: LocalizedError {
+        var errorDescription: String? {
+            "It took too long to read. If the folder is in a cloud drive, wait for it to finish syncing (or make the folder available offline) and try again."
+        }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        if error is ReadTimeout || error is CocoaError || (error as NSError).domain == NSCocoaErrorDomain {
+            return error.localizedDescription
+        }
+        return "The file isn't valid calculator data (\(error.localizedDescription))."
+    }
+
+    /// Reads `dir`'s data file on a background queue. Gives up waiting after `timeout`
+    /// (the read itself can't be cancelled, but the app stays responsive).
+    nonisolated private static func read(_ dir: URL, timeout: TimeInterval = 90) async throws -> AppData? {
+        final class Once: @unchecked Sendable {
+            private let lock = NSLock()
+            private var cont: CheckedContinuation<AppData?, Error>?
+            init(_ c: CheckedContinuation<AppData?, Error>) { cont = c }
+            func resume(_ r: Result<AppData?, Error>) {
+                lock.lock(); let c = cont; cont = nil; lock.unlock()
+                c?.resume(with: r)
+            }
+        }
+        return try await withCheckedThrowingContinuation { c in
+            let once = Once(c)
+            DispatchQueue.global(qos: .userInitiated).async { once.resume(Result { try DataStore.peek(dir) }) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { once.resume(.failure(ReadTimeout())) }
+        }
     }
 
     func recompute() { report = data.report() }
 
     func save() {
-        guard loadError == nil else { return }
+        guard loadError == nil, loadingMessage == nil else { return }
         do {
             try DataStore.save(data)
             lastSeenModification = DataStore.modificationDate
@@ -71,10 +127,15 @@ final class AppModel {
 
     /// Picks up changes written by a sync client (e.g. Google Drive) or another Mac.
     func reloadIfChangedOnDisk() {
-        guard let m = DataStore.modificationDate, let seen = lastSeenModification, m > seen.addingTimeInterval(0.5) else { return }
-        load()
-        undoStack.removeAll()
-        show(.success, "Reloaded data that changed in \(dataDirectory.lastPathComponent) (e.g. synced from another Mac).")
+        guard loadingMessage == nil, let m = DataStore.modificationDate, let seen = lastSeenModification,
+              m > seen.addingTimeInterval(0.5) else { return }
+        Task {
+            await load(message: "Loading changes synced from another Mac…")
+            undoStack.removeAll()
+            if loadError == nil {
+                show(.success, "Reloaded data that changed in \(dataDirectory.lastPathComponent) (e.g. synced from another Mac).")
+            }
+        }
     }
 
     private func checkpoint(_ label: String) {
@@ -106,7 +167,7 @@ final class AppModel {
     // MARK: Import
 
     func importFiles(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
+        guard !urls.isEmpty, loadingMessage == nil else { return }
         checkpoint("import")
         DataStore.backup()
         var added = 0, dups = 0, ignored = 0
@@ -139,7 +200,7 @@ final class AppModel {
     // MARK: FX
 
     func fetchFX() async {
-        guard !busy, !ECB.missing(for: data.transactions, cache: data.fx).isEmpty else { return }
+        guard !busy, loadingMessage == nil, loadError == nil, !ECB.missing(for: data.transactions, cache: data.fx).isEmpty else { return }
         busy = true
         status = "Fetching ECB exchange rates…"
         var fx = data.fx
@@ -210,17 +271,28 @@ final class AppModel {
         panel.prompt = "Use This Folder"
         panel.message = "Choose where the app keeps its data. Pick a folder your cloud drive syncs (e.g. Documents/CGT) so you can restore it on another Mac."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        switchDataFolder(to: url)
+        Task { await switchDataFolder(to: url) }
     }
 
-    func useDefaultDataFolder() { switchDataFolder(to: nil) }
+    func useDefaultDataFolder() { Task { await switchDataFolder(to: nil) } }
 
     /// Switches to `url` (nil = default). If the folder already has data, asks whether to open it or replace it.
-    private func switchDataFolder(to url: URL?) {
+    private func switchDataFolder(to url: URL?) async {
+        guard loadingMessage == nil else { return }
         let target = url ?? DataStore.defaultDirectory
         guard target.standardizedFileURL != dataDirectory.standardizedFileURL else { return }
+        loadingMessage = "Reading data in \(target.lastPathComponent)…"
+        let existing: AppData?
+        do {
+            existing = try await Self.read(target)
+        } catch {
+            loadingMessage = nil
+            show(.error, "Couldn't read the data in \(target.path): \(Self.describe(error)) Nothing was changed.")
+            return
+        }
+        loadingMessage = nil
         var replace = true
-        if let existing = DataStore.peek(target) {
+        if let existing {
             let alert = NSAlert()
             alert.messageText = "This folder already has calculator data"
             alert.informativeText = "It contains \(existing.transactions.count) transactions. Open that data, or replace it with the data you have now (\(data.transactions.count) transactions)? A backup is kept either way."
@@ -248,8 +320,9 @@ final class AppModel {
             save(); recompute()
             show(.success, "Your data is now saved in \(DataStore.directory.path).")
         } else {
-            load()
+            apply(existing, from: DataStore.directory)
             show(.success, "Opened \(data.transactions.count) transactions from \(DataStore.directory.path).")
+            await fetchFX()
         }
     }
 
@@ -321,13 +394,48 @@ typealias Tx = CGTEngine.Transaction
 // MARK: - Typography (user-adjustable text size)
 
 enum TextSize: String, CaseIterable, Identifiable {
-    case standard, large, larger
+    case small, standard, large, larger, largest, huge
+    static let defaultSize: TextSize = .large
     var id: String { rawValue }
     var scale: CGFloat {
-        switch self { case .standard: return 1.0; case .large: return 1.15; case .larger: return 1.3 }
+        switch self {
+        case .small: return 0.9; case .standard: return 1.0; case .large: return 1.15
+        case .larger: return 1.3; case .largest: return 1.5; case .huge: return 1.75
+        }
     }
     var label: String {
-        switch self { case .standard: return "Standard"; case .large: return "Large"; case .larger: return "Larger" }
+        switch self {
+        case .small: return "Small"; case .standard: return "Standard"; case .large: return "Large"
+        case .larger: return "Larger"; case .largest: return "Largest"; case .huge: return "Huge"
+        }
+    }
+}
+
+/// View → Zoom In / Zoom Out / Actual Size (⌘+ / ⌘− / ⌘0). Steps through TextSize, stored under "textSize".
+@MainActor
+enum Zoom {
+    static let key = "textSize"
+    static var current: TextSize {
+        TextSize(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .defaultSize
+    }
+    static func step(_ delta: Int) {
+        let all = TextSize.allCases
+        let i = all.firstIndex(of: current) ?? 0
+        let next = all[max(0, min(all.count - 1, i + delta))]
+        UserDefaults.standard.set(next.rawValue, forKey: key)
+    }
+    static func reset() { UserDefaults.standard.set(TextSize.defaultSize.rawValue, forKey: key) }
+
+    /// Also accept ⌘= (the unshifted + key), as Safari and other Mac apps do.
+    static func installEqualsShortcut() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if mods == .command, event.charactersIgnoringModifiers == "=" {
+                MainActor.assumeIsolated { step(+1) }
+                return nil
+            }
+            return event
+        }
     }
 }
 
