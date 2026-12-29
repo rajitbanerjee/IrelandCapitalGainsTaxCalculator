@@ -184,6 +184,20 @@ do {
     expect(abs((fx.rate("GBX", on: d) ?? 0) - 0.011663) < 1e-12, "fx: GBX = rounded GBP rate / 100")
 }
 
+// 11e. ECB history file parsing (eurofxref-hist.xml format).
+do {
+    let xml = """
+    <?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref"><Cube>\
+    <Cube time="2026-11-23"><Cube currency="USD" rate="1.0939"/><Cube currency="JPY" rate="174.01"/><Cube currency="GBP" rate="0.8574"/></Cube>\
+    <Cube time="2026-11-20"><Cube currency="USD" rate="1.099"/></Cube>\
+    <Cube time="2020-01-02"><Cube currency="USD" rate="1.1193"/></Cube></Cube></gesmes:Envelope>
+    """
+    let r = ECB.parseHistory(Data(xml.utf8), currencies: ["USD", "GBP"], fromDay: "2026-01-01")
+    expect(r["USD"]?.count == 2 && r["JPY"] == nil && r["USD"]?["2020-01-02"] == nil, "fx history: only requested currencies and dates")
+    var fx = FXCache(); for (c, t) in r { fx.merge(c, t) }
+    expect(fx.rate("USD", on: IrishDates.parseTimestamp("2026-11-23 14:43:36")!) == 0.9142, "fx history: USD 2026-11-23 = 0.9142")
+}
+
 // 11c. Trade times are shown in UTC (as in Trading 212 exports), even in Irish summer time.
 expect(IrishDates.format(IrishDates.parseTimestamp("2026-07-01 07:00:38")!) == "2026-07-01 07:00", "dates: shown in UTC")
 
