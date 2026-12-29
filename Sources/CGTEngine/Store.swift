@@ -77,8 +77,10 @@ public enum DataStore {
     public static func dataFile(in dir: URL) -> URL { dir.appendingPathComponent("data.json") }
 
     /// Modification date of the data file (used to notice changes made by sync or another Mac).
-    public static var modificationDate: Date? {
-        (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+    public static var modificationDate: Date? { modificationDate(in: directory) }
+
+    public static func modificationDate(in dir: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: dataFile(in: dir).path))?[.modificationDate] as? Date
     }
 
     /// Reads the data file in `dir` without making it current. Returns nil if there is no data file;
@@ -135,8 +137,12 @@ public enum DataStore {
         try peek(directory) ?? AppData()
     }
 
-    public static func save(_ app: AppData) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    public static func save(_ app: AppData) throws { try save(app, in: directory) }
+
+    /// Writes `app` to the data file in `dir`. Can block while a cloud drive syncs: call it off the main thread.
+    public static func save(_ app: AppData, in dir: URL) throws {
+        let file = dataFile(in: dir)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let data = try JSONEncoder.cgt.encode(app)
         var writeError: Error?
         var coordinationError: NSError?
@@ -147,8 +153,13 @@ public enum DataStore {
     }
 
     /// Copies the current data file into Backups/ (keeps the newest 30).
-    public static func backup() {
+    public static func backup() { backup(in: directory) }
+
+    /// Copies the data file in `dir` into its Backups folder (keeps the newest 30). Call it off the main thread.
+    public static func backup(in dir: URL) {
         let fm = FileManager.default
+        let file = dataFile(in: dir)
+        let backups = dir.appendingPathComponent("Backups", isDirectory: true)
         guard fm.fileExists(atPath: file.path) else { return }
         try? fm.createDirectory(at: backups, withIntermediateDirectories: true)
         var dest = backups.appendingPathComponent("data-\(backupNameFormat.string(from: Date())).json")

@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-29
+
+### Fixed
+- The window no longer freezes (half-drawn and unclickable) after importing a CSV or restoring a backup when the
+  data folder is in a cloud drive. Saves, backups and reading imported CSVs now run in the background, in order;
+  if a save is slow the status bar shows "Saving…" and the app stays usable. Pending saves finish before quitting.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

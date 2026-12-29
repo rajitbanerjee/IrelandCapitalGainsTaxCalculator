@@ -38,6 +38,11 @@ final class AppModel {
         didSet { undoManager?.levelsOfUndo = 100 }
     }
     private var lastCoalesce: (key: String, at: Date)?
+    /// Disk writes (saves and backups) run in order on this queue, so a slow cloud drive never freezes the UI.
+    private let io = DispatchQueue(label: "IrelandCGT.store", qos: .userInitiated)
+    private var pendingWrites = 0
+    /// True when a write has taken more than a moment (shown in the status bar).
+    var savingSlowly = false
     private var lastSeenModification: Date?
 
     var canUndo: Bool { undoManager?.canUndo ?? false }
@@ -46,6 +51,12 @@ final class AppModel {
         Task {
             await load(message: "Loading your data…")
             await fetchFX()
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [io] _ in
+            // Give queued writes a few seconds to finish before quitting.
+            let done = DispatchSemaphore(value: 0)
+            io.async { done.signal() }
+            _ = done.wait(timeout: .now() + 5)
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadIfChangedOnDisk() }
@@ -57,9 +68,10 @@ final class AppModel {
     /// Reads the current data folder off the main thread, with a loading overlay.
     /// Never blocks the UI, even when a cloud drive has to download the file first.
     private func load(message: String) async {
-        let dir = DataStore.directory
         loadingMessage = message
         defer { loadingMessage = nil }
+        await withCheckedContinuation { c in io.async { c.resume() } } // let queued writes land first
+        let dir = DataStore.directory
         do {
             apply(try await Self.read(dir), from: dir)
         } catch {
@@ -124,19 +136,51 @@ final class AppModel {
 
     func recompute() { report = data.report() }
 
-    func save() {
-        guard loadError == nil, loadingMessage == nil else { return }
-        do {
-            try DataStore.save(data)
-            lastSeenModification = DataStore.modificationDate
-        } catch {
-            show(.error, "Couldn't save to \(DataStore.file.path): \(error.localizedDescription)")
+    func save() { persist(backup: false) }
+
+    private func persist(backup: Bool) {
+        let canSave = loadError == nil && loadingMessage == nil
+        guard canSave || backup else { return }
+        write(backup: backup, save: canSave ? data : nil)
+    }
+
+    /// Queues a backup and/or a save of `snapshot` for the current data folder.
+    private func write(backup: Bool, save snapshot: AppData?) {
+        let dir = DataStore.directory
+        pendingWrites += 1
+        io.async { [weak self] in
+            if backup { DataStore.backup(in: dir) }
+            var failure: String?
+            if let snapshot {
+                do { try DataStore.save(snapshot, in: dir) } catch { failure = error.localizedDescription }
+            }
+            let modified = DataStore.modificationDate(in: dir)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.writeFinished(dir: dir, saved: snapshot != nil, modified: modified, failure: failure)
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            MainActor.assumeIsolated {
+                if let self, self.pendingWrites > 0 { self.savingSlowly = true }
+            }
+        }
+    }
+
+    private func writeFinished(dir: URL, saved: Bool, modified: Date?, failure: String?) {
+        pendingWrites -= 1
+        if pendingWrites == 0 { savingSlowly = false }
+        if let failure {
+            show(.error, "Couldn't save to \(DataStore.dataFile(in: dir).path): \(failure)")
+        } else if saved, dir.standardizedFileURL == dataDirectory.standardizedFileURL {
+            lastSeenModification = modified
         }
     }
 
     /// Picks up changes written by a sync client (e.g. Google Drive) or another Mac.
     func reloadIfChangedOnDisk() {
-        guard loadingMessage == nil, let m = DataStore.modificationDate, let seen = lastSeenModification,
+        guard loadingMessage == nil, pendingWrites == 0, let m = DataStore.modificationDate, let seen = lastSeenModification,
               m > seen.addingTimeInterval(0.5) else { return }
         Task {
             await load(message: "Loading changes synced from another Mac…")
@@ -183,8 +227,8 @@ final class AppModel {
     }
 
     private func commit(backup: Bool = false) {
-        if backup { DataStore.backup() }
-        save(); recompute()
+        recompute()
+        persist(backup: backup)
     }
 
     func undo() { undoManager?.undo() }
@@ -202,16 +246,29 @@ final class AppModel {
 
     func importFiles(_ urls: [URL]) {
         guard !urls.isEmpty, loadingMessage == nil else { return }
+        Task { await importFiles(reading: urls) }
+    }
+
+    private func importFiles(reading urls: [URL]) async {
+        loadingMessage = "Importing…"
+        // Read the files in the background: a CSV in a cloud drive may have to download first.
+        let texts: [(url: URL, text: Result<String, Error>)] = await withCheckedContinuation { c in
+            DispatchQueue.global(qos: .userInitiated).async {
+                c.resume(returning: urls.map { url in
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    return (url, Result { try String(contentsOf: url, encoding: .utf8) })
+                })
+            }
+        }
+        loadingMessage = nil
         checkpoint("Import")
-        DataStore.backup()
+        write(backup: true, save: nil)
         var added = 0, dups = 0, ignored = 0
         var problems: [String] = []
-        for url in urls {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        for (url, text) in texts {
             do {
-                let text = try String(contentsOf: url, encoding: .utf8)
-                let res = try T212Importer.parse(text: text, source: url.lastPathComponent, startSeq: data.nextSeq)
+                let res = try T212Importer.parse(text: try text.get(), source: url.lastPathComponent, startSeq: data.nextSeq)
                 let m = data.merge(res)
                 added += m.added; dups += m.duplicates; ignored += res.ignoredRows
                 problems += res.warnings
@@ -301,7 +358,7 @@ final class AppModel {
 
     func resetAll() {
         checkpoint("Clear All Data")
-        DataStore.backup()
+        write(backup: true, save: nil)
         data = AppData()
         commit()
         show(.success, "All data cleared. A backup was saved in the Backups folder.", canUndo: true)
@@ -360,7 +417,7 @@ final class AppModel {
         if replace {
             let current = data
             dataDirectory = DataStore.directory
-            DataStore.backup()
+            write(backup: true, save: nil)
             data = current
             loadError = nil
             save(); recompute()
@@ -409,7 +466,7 @@ final class AppModel {
         loadingMessage = nil
         guard var restored else { show(.error, "That backup no longer exists. Nothing was changed."); return }
         checkpoint("Restore Backup")
-        DataStore.backup()
+        write(backup: true, save: nil)
         for (ccy, table) in data.fx.rates { restored.fx.merge(ccy, table) } // keep fetched exchange rates
         data = restored
         loadError = nil
