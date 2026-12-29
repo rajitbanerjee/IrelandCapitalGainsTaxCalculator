@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-29
+
 ### Fixed
 - ECB rates load in well under a second: they now come from the ECB's daily history file
   (the Data API, which can take 20-30 s, is only a fallback). Rates for every trade are cached,
