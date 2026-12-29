@@ -61,6 +61,7 @@ struct SettingsView: View {
                 HStack {
                     Button("Choose Folder…") { model.chooseDataFolder() }
                     Button("Show in Finder") { model.revealDataFolder() }
+                    Button("Restore from Backup…") { model.showRestore = true; NSApp.windows.first { $0.canBecomeMain && $0.isVisible && $0.title != "Settings" }?.makeKeyAndOrderFront(nil) }
                     if DataStore.customDirectory != nil {
                         Button("Use Default Location") { model.useDefaultDataFolder() }
                     }

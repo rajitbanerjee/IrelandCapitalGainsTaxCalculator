@@ -85,7 +85,12 @@ public enum DataStore {
     /// throws if it exists but can't be read or decoded. Blocks while a cloud drive downloads the file,
     /// so call it off the main thread.
     public static func peek(_ dir: URL) throws -> AppData? {
-        guard let d = try coordinatedRead(dataFile(in: dir)) else { return nil }
+        try read(file: dataFile(in: dir))
+    }
+
+    /// Reads any data file (e.g. a backup). Returns nil if it doesn't exist; throws if it can't be decoded.
+    public static func read(file: URL) throws -> AppData? {
+        guard let d = try coordinatedRead(file) else { return nil }
         return try JSONDecoder.cgt.decode(AppData.self, from: d)
     }
 
@@ -103,7 +108,28 @@ public enum DataStore {
     }
 
     public static var file: URL { dataFile(in: directory) }
-    static var backups: URL { directory.appendingPathComponent("Backups", isDirectory: true) }
+    public static var backups: URL { directory.appendingPathComponent("Backups", isDirectory: true) }
+
+    static let backupNameFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        return f
+    }()
+
+    /// Backups in the current data folder, newest first, with the time each was made.
+    public static func listBackups() -> [(url: URL, date: Date)] {
+        let items = (try? FileManager.default.contentsOfDirectory(at: backups, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return items
+            .filter { $0.pathExtension == "json" && $0.lastPathComponent.hasPrefix("data-") }
+            .map { url -> (url: URL, date: Date) in
+                let stamp = url.deletingPathExtension().lastPathComponent.dropFirst("data-".count)
+                let date = backupNameFormat.date(from: String(stamp.prefix(15)))
+                    ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return (url, date)
+            }
+            .sorted { $0.date > $1.date }
+    }
 
     public static func load() throws -> AppData {
         try peek(directory) ?? AppData()
@@ -125,8 +151,10 @@ public enum DataStore {
         let fm = FileManager.default
         guard fm.fileExists(atPath: file.path) else { return }
         try? fm.createDirectory(at: backups, withIntermediateDirectories: true)
-        let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"
-        let dest = backups.appendingPathComponent("data-\(f.string(from: Date())).json")
+        var dest = backups.appendingPathComponent("data-\(backupNameFormat.string(from: Date())).json")
+        if fm.fileExists(atPath: dest.path) { // two backups in the same second
+            dest = backups.appendingPathComponent("data-\(backupNameFormat.string(from: Date()))-\(UUID().uuidString.prefix(4)).json")
+        }
         try? fm.copyItem(at: file, to: dest)
         if let items = try? fm.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil)
             .filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent > $1.lastPathComponent }),

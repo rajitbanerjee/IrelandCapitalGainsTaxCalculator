@@ -168,6 +168,12 @@ do {
     app.merge(try! T212Importer.parse(text: header + "\nMarket buy,2026-01-05 09:00:00,IE0000000001,AAA,A plc,EOF1,10,1000,EUR", source: "t", startSeq: 0))
     try! DataStore.save(app)
     expect((try? DataStore.load())?.transactions.count == 1, "storage: save then load round-trips")
+    DataStore.backup()
+    try! Data("{}".utf8).write(to: DataStore.backups.appendingPathComponent("data-20200101-120000-manual.json"))
+    let list = DataStore.listBackups()
+    expect(list.count == 2 && list.first?.url.lastPathComponent.hasPrefix("data-2020") == false
+           && (try? DataStore.read(file: list[0].url))??.transactions.count == 1,
+           "backups: listed newest first, readable, extra name text after the timestamp is fine")
     try! Data("{ not json".utf8).write(to: DataStore.dataFile(in: dir))
     do { _ = try DataStore.peek(dir); expect(false, "storage: corrupt data file throws") }
     catch { expect(true, "storage: corrupt data file throws") }

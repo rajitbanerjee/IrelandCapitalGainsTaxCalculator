@@ -50,6 +50,8 @@ struct IrelandCGTCalculatorApp: App {
                 Divider()
                 Button("Choose Data Folder…") { model.chooseDataFolder() }
                 Button("Show Data Folder in Finder") { model.revealDataFolder() }
+                Button("Restore from Backup…") { model.showRestore = true }
+                    .disabled(model.loadingMessage != nil)
                 Button("Reload Data") { Task { await model.reloadFromDisk() } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(model.loadingMessage != nil)
@@ -201,6 +203,7 @@ struct ContentView: View {
         }
         .onAppear { model.undoManager = undoManager }
         .onChange(of: undoManager) { _, um in model.undoManager = um }
+        .sheet(isPresented: $model.showRestore) { RestoreBackupSheet() }
         .sheet(isPresented: $model.showAdd) { AddTransactionSheet(prefill: model.addPrefill) }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -295,5 +298,69 @@ struct EmptyStateView: View {
             Button("Import CSV…") { model.showImporter = true }.controlSize(.large)
         }
         .padding(40)
+    }
+}
+
+struct RestoreBackupSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var backups: [AppModel.BackupInfo]?
+    @State private var selection: AppModel.BackupInfo.ID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Restore from Backup").appFont(.title2)
+            Text("A backup is saved just before every import, add, delete and clear. Pick the one from just before the change you want to reverse.")
+                .appFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Group {
+                if let backups, backups.isEmpty {
+                    ContentUnavailableView("No backups yet", systemImage: "clock.arrow.circlepath",
+                                           description: Text("Backups appear here after your first import or edit."))
+                } else if let backups {
+                    Table(backups, selection: $selection) {
+                        TableColumn("Saved") { b in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(Fmt.backupDate(b.date)).monospacedDigit()
+                                Text(RelativeDateTimeFormatter().localizedString(for: b.date, relativeTo: .now)).appFont(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        TableColumn("Transactions") { b in
+                            if let n = b.transactions { Text("\(n)").monospacedDigit() }
+                            else { Text(b.problem ?? "Can't read").foregroundStyle(Color.negative).help(b.problem ?? "") }
+                        }
+                        .width(min: 90, ideal: 110)
+                    }
+                    .contextMenu(forSelectionType: AppModel.BackupInfo.ID.self) { _ in
+                    } primaryAction: { ids in
+                        if let id = ids.first, let b = backups.first(where: { $0.id == id }) { restore(b) }
+                    }
+                } else {
+                    ProgressView("Reading backups…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(minHeight: 260)
+            Text("Your current data (\(model.data.transactions.count) transactions) is backed up first, and ⌘Z undoes the restore.")
+                .appFont(.callout).foregroundStyle(.secondary)
+            HStack {
+                Button("Show in Finder") { NSWorkspace.shared.open(DataStore.backups) }
+                    .disabled(backups?.isEmpty ?? true)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Restore") { if let b = selected { restore(b) } }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(selected?.transactions == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 520, height: 480)
+        .task { backups = await model.loadBackups() }
+    }
+
+    private var selected: AppModel.BackupInfo? { backups?.first { $0.id == selection } }
+
+    private func restore(_ b: AppModel.BackupInfo) {
+        guard b.transactions != nil else { return }
+        dismiss()
+        Task { await model.restore(b) }
     }
 }
