@@ -1,13 +1,48 @@
+<div align="center">
+
+<img src="docs/images/icon.png" width="128" alt="App icon: a white euro sign with a rising gold arrow on a green tile">
+
 # Ireland Capital Gains Tax Calculator
 
-A native macOS app that turns Trading 212 CSV exports into Irish Capital Gains Tax figures. It handles:
-- FIFO share matching and the 4-week rules
-- losses carried forward and the €1,270 annual exemption
-- the 33% → 31% rate change (7 Oct 2026)
-- the 15 Dec / 31 Jan payment split
+**Your Irish CGT, worked out from Trading 212 exports.**
+
+A native macOS app: drop in your CSVs, see what you owe and when.
+
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
+![Swift 5.10](https://img.shields.io/badge/Swift-5.10-F05138?logo=swift&logoColor=white)
+![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
+![Runs offline](https://img.shields.io/badge/data-stays%20on%20your%20Mac-2E7D32)
+
+<img src="docs/images/home.png" width="760" alt="Home screen with import status, checks, CGT due, the four steps after trading and key dates">
+
+</div>
+
+## Features
+
+- **Drag and drop imports.** Trading 212 CSVs, duplicates skipped, so overlapping exports are fine.
+- **Irish rules built in.** FIFO, the 4-week matching and loss rules, losses carried forward, the €1,270 exemption and the 33% → 31% change on 7 Oct 2026.
+- **What to pay and when.** The 15 Dec / 31 Jan split, rounded up to the whole euro as Revenue requires.
+- **Every sale explained.** See exactly which purchases each sale was matched with.
+- **Checks that fix themselves.** Missing buys or exchange rates are flagged with a one-click fix.
+- **Payments and CG1 tracking** per year, with balance and surcharge.
+- **Your data, your folder.** One JSON file, automatic backups, and an optional synced folder (Google Drive, iCloud, Dropbox).
+
+<table>
+<tr>
+<td width="62%"><img src="docs/images/dashboard.png" alt="Dashboard showing CGT due, the 15 Dec and 31 Jan amounts and the full calculation"></td>
+<td><img src="docs/images/sale-details.png" alt="Sale details panel showing a sale matched under the 4-week rule and FIFO"></td>
+</tr>
+<tr>
+<td align="center"><sub>Dashboard: what you owe and how it was worked out</sub></td>
+<td align="center"><sub>Sale details: which purchases were matched</sub></td>
+</tr>
+</table>
+
+<sub>Screenshots use the fictional portfolio in <a href="Tests/Fixtures/demo-trading212.csv"><code>Tests/Fixtures/demo-trading212.csv</code></a>.</sub>
 
 It runs entirely on your Mac. The only network request is to the European Central Bank for exchange rates, and it sends only dates and currency codes.
 
+> [!NOTE]
 > Calculation aid, not tax advice. Check unusual items (corporate actions, transfers, funds/ETFs) with Revenue guidance or a tax adviser before filing.
 
 ## Requirements
@@ -32,6 +67,12 @@ The app's **Home** screen has the full guide (⌘?). In short:
 1. **First time:** import your full trading history. That means all your Trading 212 exports, plus a CSV of any trades made elsewhere (same columns, see [`Tests/Fixtures/sample-trading212.csv`](Tests/Fixtures/sample-trading212.csv)).
 2. **After trading:** in Trading 212, go to **History → Export**, then drop the CSV onto the app. Overlapping date ranges are fine because duplicates are skipped.
 3. Review **Checks**, then the **Dashboard**. Record your payments there too.
+
+**Try it first** with the fictional demo portfolio: drop [`Tests/Fixtures/demo-trading212.csv`](Tests/Fixtures/demo-trading212.csv) onto the app, ideally with a throwaway data folder:
+
+```sh
+CGT_DATA_DIR=/tmp/cgt-demo "dist/Ireland Capital Gains Tax Calculator.app/Contents/MacOS/IrelandCGTCalculator"
+```
 
 ### Keeping your data safe
 
@@ -82,11 +123,12 @@ Sources/
   ie-cgt/             command-line tool
 Tests/
   SelfTest/           engine self-tests (`make test`; pass a CSV path to also check your own data)
-  Fixtures/           fake sample data in Trading 212 export format
-docs/                 design notes and roadmap
+  Fixtures/           fictional sample and demo data in Trading 212 export format
+docs/                 design notes, roadmap and README images
 scripts/
   build-app.sh        builds and ad-hoc signs the .app
   make-icon.swift     draws the app icon
+  make_demo_data.py   generates the demo portfolio used for screenshots
   workbook_to_seed_csv.py  one-time export of an old spreadsheet's Transactions sheet to CSV
 ```
 

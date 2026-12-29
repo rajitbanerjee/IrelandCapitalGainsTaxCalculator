@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- README logo, screenshots and feature list; fictional demo portfolio (`Tests/Fixtures/demo-trading212.csv`, `scripts/make_demo_data.py`).
 - Search (ticker, name or ISIN) in Disposals and Holdings.
 - Adjustable text size (Settings → Appearance), Large by default.
 - Visual Home page: status cards, step cards, key-date tiles, collapsible help.
@@ -15,6 +16,8 @@ All notable changes to this project are documented here. The format follows
 - Accessibility: WCAG AA text colours, VoiceOver labels and announcements, larger click targets, Reduce Motion support.
 
 ### Changed
+- CI: clone the SHA-256 repository with plain git (actions/checkout can't) and build on the macos-26 runner.
+- Dashboard calculation and payments panels use a shared card style.
 - CGT due is rounded up to the whole euro (exact figure still shown); 15 Dec / 31 Jan split uses whole euros.
 - Date columns are labelled "(Irish time)".
 - "Excluded" shown as a tag next to the name instead of a mostly empty Tax column.
