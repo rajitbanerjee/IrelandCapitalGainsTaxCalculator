@@ -27,12 +27,13 @@ extension Color {
 
 // MARK: - ISO date picker
 
-/// Date picker that always shows YYYY-MM-DD (or YYYY-MM-DD HH:mm) in Irish time,
+/// Date picker that always shows YYYY-MM-DD (or YYYY-MM-DD HH:mm) in the given time zone (Irish by default),
 /// with a calendar pop-over for picking by mouse.
 struct ISODatePicker: View {
     let label: String
     @Binding var date: Date
     var includeTime = false
+    var timeZone: TimeZone = IrishDates.dublin
     @State private var showCalendar = false
 
     var body: some View {
@@ -41,7 +42,7 @@ struct ISODatePicker: View {
                 .labelsHidden()
                 .datePickerStyle(.field)
                 .environment(\.locale, Locale(identifier: "sv_SE")) // ISO 8601 order: 2026-12-29 14:30
-                .environment(\.timeZone, IrishDates.dublin)
+                .environment(\.timeZone, timeZone)
                 .accessibilityLabel(label)
             Button { showCalendar.toggle() } label: {
                 Image(systemName: "calendar").frame(width: 22, height: 22).contentShape(Rectangle())
@@ -53,7 +54,7 @@ struct ISODatePicker: View {
                 DatePicker(label, selection: $date, displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .labelsHidden()
-                    .environment(\.timeZone, IrishDates.dublin)
+                    .environment(\.timeZone, timeZone)
                     .padding()
             }
         }

@@ -47,7 +47,7 @@ struct TransactionsView: View {
             }
             .padding(.horizontal).padding(.vertical, 10)
             Table(rows, selection: $selection, sortOrder: $sortOrder) {
-                TableColumn("Date (Irish time)", value: \.time) { t in Text(Fmt.date(t.time)) }.width(min: 110, ideal: 125)
+                TableColumn("Date (UTC)", value: \.time) { t in Text(Fmt.date(t.time)) }.width(min: 110, ideal: 125)
                 TableColumn("Action", value: \.action) { t in Text(t.action).foregroundStyle(t.kind == .other ? Color.caution : .primary) }
                 TableColumn("Ticker", value: \.ticker) { t in Text(t.ticker).fontWeight(.medium) }.width(min: 50, ideal: 65)
                 TableColumn("Name", value: \.name) { t in NameCell(name: t.name, excluded: model.data.treatments[t.isin] == .excluded) }
@@ -164,7 +164,7 @@ struct AddTransactionSheet: View {
                 Picker("Type", selection: $kind) {
                     Text("Buy").tag(TxKind.buy); Text("Sell").tag(TxKind.sell)
                 }.pickerStyle(.segmented)
-                LabeledContent("Date & time (Irish)") { ISODatePicker(label: "Date and time", date: $date, includeTime: true) }
+                LabeledContent("Date & time (UTC)") { ISODatePicker(label: "Date and time", date: $date, includeTime: true, timeZone: IrishDates.utc) }
                 TextField("ISIN", text: $isin)
                 TextField("Ticker", text: $ticker)
                 TextField("Name", text: $name)

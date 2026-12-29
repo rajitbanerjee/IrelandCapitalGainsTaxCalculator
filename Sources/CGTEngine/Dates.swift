@@ -67,9 +67,12 @@ public enum IrishDates {
         return base.addingTimeInterval(sec - Double(whole) - Double(offsetSeconds))
     }
 
+    public static let utc = TimeZone(identifier: "UTC")!
+
+    /// Trade timestamps are shown in UTC, as in Trading 212 exports. Tax years and deadlines use Irish dates.
     public static func format(_ d: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_IE"); f.timeZone = dublin
+        f.locale = Locale(identifier: "en_IE"); f.timeZone = utc
         f.dateFormat = "yyyy-MM-dd HH:mm"
         return f.string(from: d)
     }

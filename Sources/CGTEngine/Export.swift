@@ -26,7 +26,7 @@ public enum Exporter {
     }
 
     public static func disposals(_ r: Report) -> String {
-        let h = ["Date", "Tax year", "Ticker", "ISIN", "Name", "Shares", "Proceeds EUR", "Cost EUR",
+        let h = ["Date (UTC)", "Tax year", "Ticker", "ISIN", "Name", "Shares", "Proceeds EUR", "Cost EUR",
                  "Gain/(loss) EUR", "Loss ring-fenced EUR", "Ring-fenced loss used EUR", "Allowable EUR",
                  "Rate", "Treatment", "Unmatched shares", "Notes"]
         let rows = r.disposals.map { d in
@@ -39,7 +39,7 @@ public enum Exporter {
     }
 
     public static func matching(_ r: Report) -> String {
-        let h = ["Sale date", "Ticker", "ISIN", "Buy date", "Shares matched", "Unit cost EUR", "Cost EUR", "Bought within 4 weeks before"]
+        let h = ["Sale date (UTC)", "Ticker", "ISIN", "Buy date (UTC)", "Shares matched", "Unit cost EUR", "Cost EUR", "Bought within 4 weeks before"]
         var rows: [[String]] = []
         for d in r.disposals {
             for a in d.allocations {
@@ -51,7 +51,7 @@ public enum Exporter {
     }
 
     public static func holdings(_ r: Report) -> String {
-        let h = ["Ticker", "ISIN", "Name", "Buy date", "Shares remaining", "Unit cost EUR", "Cost EUR"]
+        let h = ["Ticker", "ISIN", "Name", "Buy date (UTC)", "Shares remaining", "Unit cost EUR", "Cost EUR"]
         let rows = r.holdings.map { l in
             [l.ticker, l.isin, l.name, IrishDates.format(l.buyTime), n(l.shares, 8), n(l.unitCostEUR, 6), n(l.costEUR)]
         }

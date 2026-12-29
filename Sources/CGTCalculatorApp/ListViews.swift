@@ -30,7 +30,7 @@ struct DisposalsView: View {
             }
             .padding(.horizontal).padding(.vertical, 10)
             Table(rows, selection: $selection, sortOrder: $sortOrder) {
-                TableColumn("Date (Irish time)", value: \.time) { d in Text(Fmt.date(d.time)) }.width(min: 110, ideal: 130)
+                TableColumn("Date (UTC)", value: \.time) { d in Text(Fmt.date(d.time)) }.width(min: 110, ideal: 130)
                 TableColumn("Ticker", value: \.ticker) { d in Text(d.ticker).fontWeight(.semibold) }.width(min: 55, ideal: 70)
                 TableColumn("Name", value: \.name) { d in Text(d.name).foregroundStyle(.secondary) }
                 TableColumn("Shares", value: \.shares) { d in Text(Fmt.num(d.shares)).monospacedDigit() }
@@ -189,7 +189,7 @@ struct HoldingsView: View {
                 TableColumn("Ticker", value: \.ticker) { l in Text(l.ticker).fontWeight(.medium) }.width(min: 50, ideal: 65)
                 TableColumn("Name", value: \.name) { l in NameCell(name: l.name, excluded: model.data.treatments[l.isin] == .excluded) }
                 TableColumn("ISIN", value: \.isin) { l in Text(l.isin).appFont(.mono) }
-                TableColumn("Bought (Irish time)", value: \.buyTime) { l in Text(Fmt.date(l.buyTime)) }
+                TableColumn("Bought (UTC)", value: \.buyTime) { l in Text(Fmt.date(l.buyTime)) }
                 TableColumn("Shares left", value: \.shares) { l in Text(Fmt.num(l.shares)).monospacedDigit() }
                 TableColumn("Cost / share") { l in Text(l.unitCostEUR.map { String(format: "€%.4f", $0) } ?? "-").monospacedDigit() }
                 TableColumn("Cost", value: \.sortCost) { l in Text(Fmt.eur(l.costEUR)).monospacedDigit() }
