@@ -82,9 +82,10 @@ do {
                  row("Market sell", "2025-11-10 10:00:00", 10, 6000),
                  row("Market sell", "2025-12-10 10:00:00", 10, 2000)])
     let y = year(r, 2025)
-    expect(close(y.totalTax, (6000 - 1270) * 0.33), "full-year tax")
-    expect(close(y.dueBy15Dec, (5000 - 1270) * 0.33), "Jan–Nov portion")
-    expect(close(y.dueBy31Jan, 1000 * 0.33), "December portion")
+    expect(close(y.exactTax, (6000 - 1270) * 0.33), "full-year exact tax 1560.90")
+    expect(y.totalTax == 1561, "rounded up to whole euro: \(y.totalTax)")
+    expect(y.dueBy15Dec == 1231, "Jan–Nov portion rounded up (1230.90 → 1231): \(y.dueBy15Dec)")
+    expect(y.dueBy31Jan == 330, "December portion = total − Jan–Nov: \(y.dueBy31Jan)")
 }
 
 // 7. Loss carry-forward over three years (losses used before the exemption)
@@ -105,10 +106,10 @@ do {
                  row("Market sell", "2026-11-02 10:00:00", 10, 2000)]
     var s = TaxSettings.irishDefault
     let pro = year(run(lines, settings: s), 2026)
-    expect(close(pro.totalTax, 365 * 0.33 + 365 * 0.31), "pro-rata allocation: \(pro.totalTax)")
+    expect(close(pro.exactTax, 365 * 0.33 + 365 * 0.31), "pro-rata allocation: \(pro.exactTax)")
     s.lossAllocation = .higherRateFirst
     let hi = year(run(lines, settings: s), 2026)
-    expect(close(hi.totalTax, 730 * 0.31), "higher-rate-first allocation: \(hi.totalTax)")
+    expect(close(hi.exactTax, 730 * 0.31), "higher-rate-first allocation: \(hi.exactTax)")
     expect(TaxSettings.irishDefault.rate(onDay: "2026-10-06") == 0.33 && TaxSettings.irishDefault.rate(onDay: "2026-10-07") == 0.31, "rate change date")
 }
 
@@ -125,6 +126,14 @@ do {
     expect(m1.added == 2 && m2.added == 0 && m2.duplicates == 2 && r1.ignoredRows == 1, "dedupe + ignore deposits")
     let d = app.report().disposals[0]
     expect(close(d.proceedsEUR, 13606.5) && close(d.costEUR, 12401.5), "fees not double counted")
+}
+
+// 10a. Whole-euro rounding and payment balance
+do {
+    expect(roundUpToEuro(20.63) == 21 && roundUpToEuro(1062.6) == 1063, "round up to whole euro")
+    expect(roundUpToEuro(1063.0000001) == 1063 && roundUpToEuro(0) == 0, "no rounding noise")
+    let p = Payment(amountPaid: 22, surcharge: 1)
+    expect(close(p.balance(tax: 21), 0), "tax 21 + surcharge 1 − paid 22 = settled")
 }
 
 // 10. Sale with no matching buys is flagged; excluded ISINs stay out of totals
@@ -144,7 +153,7 @@ do {
     expect(res.ignoredRows == 2 && app.transactions.count == 6, "fixture: 6 trades, deposit + dividend ignored")
     let r = CGTCalculator.compute(transactions: app.transactions, treatments: [:], settings: .irishDefault, fx: app.fx, currentYear: 2026)
     expect(close(year(r, 2025).computation.net, 200) && close(year(r, 2025).totalTax, 0), "fixture 2025: net 200, no tax")
-    expect(close(year(r, 2026).computation.taxable, 730) && close(year(r, 2026).dueBy15Dec, 240.90), "fixture 2026: €240.90 due 15 Dec")
+    expect(close(year(r, 2026).computation.taxable, 730) && year(r, 2026).dueBy15Dec == 241, "fixture 2026: €241 due 15 Dec (240.90 rounded up)")
 }
 
 // 12. Your own data (optional): cgt-selftest path/to/history.csv

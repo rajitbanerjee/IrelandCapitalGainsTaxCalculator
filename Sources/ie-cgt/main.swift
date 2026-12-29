@@ -54,7 +54,7 @@ for d in r.disposals {
 print("\nANNUAL")
 for y in r.years {
     let c = y.computation
-    print("\(y.year): proceeds \(m(y.proceeds)) gains \(m(c.gains)) losses \(m(c.losses)) net \(m(c.net)) b/f \(m(c.lossesBroughtForward)) taxable \(m(c.taxable)) CGT \(m(c.tax)) [15 Dec \(m(y.dueBy15Dec)) / 31 Jan \(m(y.dueBy31Jan))] c/f \(m(c.lossesCarriedForward))\(y.incomplete ? "  INCOMPLETE" : "")")
+    print("\(y.year): proceeds \(m(y.proceeds)) gains \(m(c.gains)) losses \(m(c.losses)) net \(m(c.net)) b/f \(m(c.lossesBroughtForward)) taxable \(m(c.taxable)) CGT \(m(c.tax)) due \(m(y.totalTax)) [15 Dec \(m(y.dueBy15Dec)) / 31 Jan \(m(y.dueBy31Jan))] c/f \(m(c.lossesCarriedForward))\(y.incomplete ? "  INCOMPLETE" : "")")
 }
 print("\nCHECKS")
 for c in r.checks { print("[\(c.severity)] \(c.title): \(c.detail)") }

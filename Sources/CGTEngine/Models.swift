@@ -86,11 +86,22 @@ public struct TaxSettings: Codable, Sendable {
 
 public struct Payment: Codable, Sendable, Hashable {
     public var amountPaid: Double?
+    /// Surcharge, interest or penalties charged by Revenue for the year (adds to what's owed).
+    public var surcharge: Double?
     public var datePaid: String
     public var returnFiled: String
-    public init(amountPaid: Double? = nil, datePaid: String = "", returnFiled: String = "") {
-        self.amountPaid = amountPaid; self.datePaid = datePaid; self.returnFiled = returnFiled
+    public init(amountPaid: Double? = nil, surcharge: Double? = nil, datePaid: String = "", returnFiled: String = "") {
+        self.amountPaid = amountPaid; self.surcharge = surcharge; self.datePaid = datePaid; self.returnFiled = returnFiled
     }
+
+    /// Tax + surcharge − paid.
+    public func balance(tax: Double) -> Double { tax + (surcharge ?? 0) - (amountPaid ?? 0) }
+}
+
+/// Revenue expects CGT in whole euro, rounded up. Cents are settled first to avoid float noise (1063.0000001 → 1063).
+public func roundUpToEuro(_ x: Double) -> Double {
+    let cents = (x * 100).rounded()
+    return max(0, (cents / 100).rounded(.up))
 }
 
 // MARK: - Report types
@@ -172,15 +183,18 @@ public struct YearSummary: Identifiable, Sendable {
     public var proceeds: Double
     public var disposalCount: Int
     public var computation: TaxComputation
-    /// Tax on Jan–Nov disposals, due 15 December of the tax year.
+    /// Tax on Jan–Nov disposals (whole euro, rounded up), due 15 December of the tax year.
     public var dueBy15Dec: Double
-    /// Extra tax from December disposals, due 31 January of the following year.
+    /// Extra tax from December disposals (whole euro), due 31 January of the following year.
     public var dueBy31Jan: Double
     public var incomplete: Bool
     public var excludedCount: Int
     public var notes: [String]
 
-    public var totalTax: Double { computation.tax }
+    /// CGT due for the year in whole euro, rounded up.
+    public var totalTax: Double { roundUpToEuro(computation.tax) }
+    /// Unrounded CGT.
+    public var exactTax: Double { computation.tax }
 }
 
 public enum Severity: Int, Sendable, Comparable {

@@ -10,16 +10,16 @@ public enum Exporter {
     public static func annual(_ r: Report, payments: [String: Payment]) -> String {
         let h = ["Tax year", "Disposals", "Proceeds EUR", "Gains EUR", "Losses EUR", "Net EUR",
                  "Losses b/f EUR", "Losses b/f used EUR", "Exemption used EUR", "Taxable EUR",
-                 "Losses c/f EUR", "CGT EUR", "Due by 15 Dec EUR", "Due by 31 Jan (next yr) EUR",
-                 "Paid EUR", "Balance EUR", "Date paid", "Return filed", "Incomplete", "Notes"]
+                 "Losses c/f EUR", "CGT exact EUR", "CGT due EUR (rounded up)", "Due by 15 Dec EUR", "Due by 31 Jan (next yr) EUR",
+                 "Surcharge EUR", "Paid EUR", "Balance EUR", "Date paid", "CG1 filed", "Incomplete", "Notes"]
         let rows = r.years.map { y -> [String] in
             let c = y.computation
             let p = payments[String(y.year)]
             let paid = p?.amountPaid
             return [String(y.year), String(y.disposalCount), n(y.proceeds), n(c.gains), n(c.losses), n(c.net),
                     n(c.lossesBroughtForward), n(c.lossesBroughtForwardUsed), n(c.exemptionUsed), n(c.taxable),
-                    n(c.lossesCarriedForward), n(c.tax), n(y.dueBy15Dec), n(y.dueBy31Jan),
-                    n(paid), n(c.tax - (paid ?? 0)), p?.datePaid ?? "", p?.returnFiled ?? "",
+                    n(c.lossesCarriedForward), n(c.tax), n(y.totalTax, 0), n(y.dueBy15Dec, 0), n(y.dueBy31Jan, 0),
+                    n(p?.surcharge), n(paid), n((p ?? Payment()).balance(tax: y.totalTax)), p?.datePaid ?? "", p?.returnFiled ?? "",
                     y.incomplete ? "YES" : "", y.notes.joined(separator: "; ")]
         }
         return CSV.write(header: h, rows: rows)

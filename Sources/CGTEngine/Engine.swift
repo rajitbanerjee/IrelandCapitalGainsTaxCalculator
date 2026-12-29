@@ -233,8 +233,8 @@ public enum CGTCalculator {
                 proceeds: valid.reduce(0) { $0 + ($1.proceedsEUR ?? 0) },
                 disposalCount: ds.count,
                 computation: full,
-                dueBy15Dec: initial.tax,
-                dueBy31Jan: max(0, full.tax - initial.tax),
+                dueBy15Dec: min(roundUpToEuro(initial.tax), roundUpToEuro(full.tax)),
+                dueBy31Jan: roundUpToEuro(full.tax) - min(roundUpToEuro(initial.tax), roundUpToEuro(full.tax)),
                 incomplete: valid.count != ds.count,
                 excludedCount: excluded,
                 notes: notes))
