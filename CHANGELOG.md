@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Search (ticker, name or ISIN) in Disposals and Holdings.
 - Adjustable text size (Settings → Appearance), Large by default.
 - Visual Home page: status cards, step cards, key-date tiles, collapsible help.
 - Sale details in a right-hand inspector with figure tiles and matched-purchase cards.

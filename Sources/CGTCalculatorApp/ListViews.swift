@@ -10,10 +10,12 @@ struct DisposalsView: View {
     /// Hidden until a sale is selected, so the screen opens calm and full-width.
     @State private var showDetails = false
     @State private var sortOrder = [KeyPathComparator(\Disposal.time, order: .reverse)]
+    @State private var search = ""
 
     var body: some View {
         let all = model.report.disposals
-        let rows = all.filter { year == 0 || $0.taxYear == year }.sorted(using: sortOrder)
+        let rows = all.filter { (year == 0 || $0.taxYear == year) && matches(search, $0.ticker, $0.name, $0.isin) }
+            .sorted(using: sortOrder)
         let net = rows.filter(\.countsForCGT).reduce(0) { $0 + ($1.allowable ?? 0) }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) {
@@ -49,6 +51,12 @@ struct DisposalsView: View {
                 .width(min: 90, ideal: 150)
             }
         }
+        .overlay {
+            if rows.isEmpty && !search.isEmpty {
+                ContentUnavailableView.search(text: search).allowsHitTesting(false)
+            }
+        }
+        .searchable(text: $search, placement: .toolbar, prompt: "Ticker, name or ISIN")
         .inspector(isPresented: $showDetails) {
             DisposalInspector(d: all.first { $0.id == selection })
                 .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
@@ -171,10 +179,11 @@ struct AllocRow: Identifiable {
 struct HoldingsView: View {
     @Environment(AppModel.self) private var model
     @State private var sortOrder = [KeyPathComparator(\Lot.ticker)]
+    @State private var search = ""
     var body: some View {
-        let lots = model.report.holdings.sorted(using: sortOrder)
+        let lots = model.report.holdings.filter { matches(search, $0.ticker, $0.name, $0.isin) }.sorted(using: sortOrder)
         VStack(alignment: .leading) {
-            Text("Open FIFO lots · total cost \(Fmt.eur(lots.reduce(0) { $0 + ($1.costEUR ?? 0) }))")
+            Text("\(lots.count) open lots · total cost \(Fmt.eur(lots.reduce(0) { $0 + ($1.costEUR ?? 0) }))")
                 .foregroundStyle(.secondary).padding([.horizontal, .top])
             Table(lots, sortOrder: $sortOrder) {
                 TableColumn("Ticker", value: \.ticker) { l in Text(l.ticker).fontWeight(.medium) }.width(min: 50, ideal: 65)
@@ -185,8 +194,25 @@ struct HoldingsView: View {
                 TableColumn("Cost / share") { l in Text(l.unitCostEUR.map { String(format: "€%.4f", $0) } ?? "-").monospacedDigit() }
                 TableColumn("Cost", value: \.sortCost) { l in Text(Fmt.eur(l.costEUR)).monospacedDigit() }
             }
+            .overlay {
+                if lots.isEmpty {
+                    Group {
+                        if search.isEmpty { ContentUnavailableView("No shares held", systemImage: "tray") }
+                        else { ContentUnavailableView.search(text: search) }
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
         }
+        .searchable(text: $search, placement: .toolbar, prompt: "Ticker, name or ISIN")
     }
+}
+
+/// Case-insensitive match of `query` against any of the given fields (empty query matches everything).
+func matches(_ query: String, _ fields: String...) -> Bool {
+    let q = query.trimmingCharacters(in: .whitespaces)
+    guard !q.isEmpty else { return true }
+    return fields.contains { $0.localizedCaseInsensitiveContains(q) }
 }
 
 // MARK: - Checks
