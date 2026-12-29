@@ -1,0 +1,9 @@
+Action,Time (UTC),ISIN,Ticker,Name,Notes,ID,No. of shares,Price / share,Currency (Price / share),Exchange rate,Result,Currency (Result),Total,Currency (Total),Withholding tax,Currency (Withholding tax),Currency conversion fee,Currency (Currency conversion fee)
+Deposit,2025-01-02 09:00:00,,,,,DEP0001,,,,,,,10000.00,EUR,,,,
+Market buy,2025-01-10 14:30:00,US0378331005,AAPL,Apple,,EOF0000001,10,150.00,EUR,1.00,,,1500.00,EUR,,,,
+Market buy,2025-02-03 14:30:00,US5949181045,MSFT,Microsoft,,EOF0000002,5,400.00,EUR,1.00,,,2000.00,EUR,,,,
+Market buy,2025-03-10 14:30:00,US0378331005,AAPL,Apple,,EOF0000003,10,200.00,EUR,1.00,,,2000.00,EUR,,,,
+Dividend (Ordinary),2025-05-15 12:00:00,US0378331005,AAPL,Apple,,DIV0001,20,0.25,USD,,,,5.00,EUR,0.75,USD,,
+Market sell,2025-06-02 14:30:00,US0378331005,AAPL,Apple,,EOF0000004,15,200.00,EUR,1.00,500.00,EUR,3000.00,EUR,,,,
+Market sell,2025-12-01 14:30:00,US5949181045,MSFT,Microsoft,,EOF0000005,5,340.00,EUR,1.00,-300.00,EUR,1700.00,EUR,,,,
+Market sell,2026-03-02 14:30:00,US0378331005,AAPL,Apple,,EOF0000006,5,600.00,EUR,1.00,2000.00,EUR,3000.00,EUR,,,,
