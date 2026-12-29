@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- ECB rates load in well under a second: they now come from the ECB's daily history file
+  (the Data API, which can take 20-30 s, is only a fallback). Rates for every trade are cached,
+  including ones with your own rate, so "Use ECB Rate" is instant.
+- While a rate is being fetched, its cell shows "Fetching…" instead of "missing", and the status bar
+  spinner and message are easier to see.
+
 ### Changed
 - Shorter README; details moved to `docs/USAGE.md`, `docs/TAX-RULES.md` and `docs/DEVELOPMENT.md`.
 

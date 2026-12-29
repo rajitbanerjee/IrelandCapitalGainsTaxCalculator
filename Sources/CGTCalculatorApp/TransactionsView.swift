@@ -54,8 +54,18 @@ struct TransactionsView: View {
                 TableColumn("Shares", value: \.shares) { t in Text(Fmt.num(t.shares)).monospacedDigit() }
                 TableColumn("Total", value: \.total) { t in Text("\(Fmt.num(t.total, 2)) \(t.totalCurrency)").monospacedDigit() }
                 TableColumn("FX to EUR") { t in
-                    Text(fxText(t)).monospacedDigit().foregroundStyle(t.fxToEUR != nil ? Color.info : (fxText(t) == "missing" ? Color.negative : .secondary))
-                        .help(t.fxToEUR != nil ? "Your rate" : "ECB reference rate")
+                    let text = fxText(t)
+                    if text == "missing" && model.busy {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini)
+                            Text("Fetching…").foregroundStyle(.secondary)
+                        }
+                        .help("Fetching the ECB rate")
+                    } else {
+                        Text(text).monospacedDigit()
+                            .foregroundStyle(t.fxToEUR != nil ? Color.info : (text == "missing" ? Color.negative : .secondary))
+                            .help(t.fxToEUR != nil ? "Your rate" : text == "missing" ? "No ECB rate yet. Use Data → Fetch Missing Exchange Rates." : "ECB reference rate")
+                    }
                 }
                 TableColumn("EUR") { t in
                     let e = model.eur(t)

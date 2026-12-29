@@ -268,9 +268,11 @@ struct StatusBar: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         HStack(spacing: 8) {
-            if model.busy { ProgressView().controlSize(.small) }
+            if model.busy { ProgressView().controlSize(.small).tint(Color.info) }
             Text(model.status.isEmpty ? "\(model.data.transactions.count) transactions" : model.status)
-                .lineLimit(1).appFont(.callout).foregroundStyle(.secondary)
+                .lineLimit(1).appFont(.callout)
+                .foregroundStyle(model.busy ? Color.info : .secondary)
+                .fontWeight(model.busy ? .medium : .regular)
             Spacer()
             Button { model.revealDataFolder() } label: {
                 Label(model.dataDirectory.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), systemImage: "folder")
