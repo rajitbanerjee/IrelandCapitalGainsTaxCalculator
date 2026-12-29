@@ -174,6 +174,16 @@ do {
     unsetenv("CGT_DATA_DIR")
 }
 
+// 11d. ECB rates are used as EUR per unit rounded to 4 dp, as on the ECB website (1 / 1.0939 USD = 0.9142).
+do {
+    var fx = FXCache()
+    fx.merge("USD", ["2026-11-23": 1.0 / 1.0939])
+    fx.merge("GBP", ["2026-11-23": 1.0 / 0.8574])
+    let d = IrishDates.parseTimestamp("2026-11-23 14:43:36")!
+    expect(fx.rate("USD", on: d) == 0.9142, "fx: USD rounded to 4 dp (0.9142)")
+    expect(abs((fx.rate("GBX", on: d) ?? 0) - 0.011663) < 1e-12, "fx: GBX = rounded GBP rate / 100")
+}
+
 // 11c. Trade times are shown in UTC (as in Trading 212 exports), even in Irish summer time.
 expect(IrishDates.format(IrishDates.parseTimestamp("2026-07-01 07:00:38")!) == "2026-07-01 07:00", "dates: shown in UTC")
 

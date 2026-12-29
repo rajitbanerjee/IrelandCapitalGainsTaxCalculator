@@ -8,6 +8,7 @@ public struct FXCache: Codable, Sendable {
     public init() {}
 
     /// Rate for the Irish calendar day of `date`, falling back up to 7 days for weekends/holidays.
+    /// EUR per unit, rounded to 4 decimal places to match the ECB website (e.g. 1 / 1.0939 USD = 0.9142).
     public func rate(_ currency: String, on date: Date) -> Double? {
         var ccy = currency.uppercased()
         var factor = 1.0
@@ -16,7 +17,7 @@ public struct FXCache: Codable, Sendable {
         guard let table = rates[ccy] else { return nil }
         var day = IrishDates.day(date)
         for _ in 0...7 {
-            if let r = table[day] { return r * factor }
+            if let r = table[day] { return (r * 10_000).rounded() / 10_000 * factor }
             day = IrishDates.addDays(day, -1)
         }
         return nil

@@ -106,8 +106,8 @@ struct TransactionsView: View {
 
     func fxText(_ t: Tx) -> String {
         if t.totalCurrency == "EUR" { return "" }
-        if let r = t.fxToEUR { return String(format: "%.6f", r) }
-        if let r = model.data.fx.rate(t.totalCurrency, on: t.time) { return String(format: "%.6f", r) }
+        if let r = t.fxToEUR { return Fmt.num(r, 6) }   // your rate, as entered
+        if let r = model.data.fx.rate(t.totalCurrency, on: t.time) { return String(format: "%.4f", r) }
         return "missing"
     }
 }
