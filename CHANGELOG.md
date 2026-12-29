@@ -5,9 +5,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-- Exchange rates are shown and entered to 4 decimal places (calculations keep full precision).
-
 ## [1.2.0] - 2026-12-29
 
 ### Added

@@ -106,8 +106,8 @@ struct TransactionsView: View {
 
     func fxText(_ t: Tx) -> String {
         if t.totalCurrency == "EUR" { return "" }
-        if let r = t.fxToEUR { return String(format: "%.4f", r) }
-        if let r = model.data.fx.rate(t.totalCurrency, on: t.time) { return String(format: "%.4f", r) }
+        if let r = t.fxToEUR { return String(format: "%.6f", r) }
+        if let r = model.data.fx.rate(t.totalCurrency, on: t.time) { return String(format: "%.6f", r) }
         return "missing"
     }
 }
@@ -123,7 +123,7 @@ struct FXSheet: View {
             Text("Set FX rate for \(ids.count) transaction(s)").appFont(.headline)
             Text("EUR per 1 unit of the transaction's Total currency (e.g. 1 GBP = 1.1469 EUR). Leave empty to use the ECB rate.")
                 .appFont(.callout).foregroundStyle(.secondary)
-            TextField("EUR per unit", value: $rate, format: .number.precision(.fractionLength(0...4)))
+            TextField("EUR per unit", value: $rate, format: .number.precision(.fractionLength(0...8)))
             HStack {
                 Spacer()
                 Button("Cancel", action: done).keyboardShortcut(.cancelAction)
@@ -172,7 +172,7 @@ struct AddTransactionSheet: View {
                 TextField("Total", value: $total, format: .number.precision(.fractionLength(0...4)))
                 TextField("Currency (Total)", text: $currency)
                 if currency.uppercased() != "EUR" {
-                    TextField("FX: EUR per unit (optional, else ECB)", value: $fx, format: .number.precision(.fractionLength(0...4)))
+                    TextField("FX: EUR per unit (optional, else ECB)", value: $fx, format: .number.precision(.fractionLength(0...8)))
                 }
             }
             HStack {
