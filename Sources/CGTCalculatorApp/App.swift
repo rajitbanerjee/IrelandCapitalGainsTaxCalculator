@@ -13,7 +13,8 @@ struct IrelandCGTCalculatorApp: App {
         WindowGroup(AppInfo.name) {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 1050, minHeight: 650)
+                .appFont(.body)
+                .frame(minWidth: 1100, minHeight: 700)
         }
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -48,7 +49,7 @@ struct IrelandCGTCalculatorApp: App {
             }
         }
         Settings {
-            SettingsView().environment(model).frame(width: 600)
+            SettingsView().environment(model).appFont(.body).frame(width: 640)
         }
     }
 }
@@ -135,7 +136,7 @@ struct ContentView: View {
                     RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
                         .padding(6)
                         .overlay(Label("Drop Trading 212 CSV files to import", systemImage: "square.and.arrow.down")
-                                    .font(.title2).padding()
+                                    .appFont(.title2).padding()
                                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)))
                 }
             }
@@ -176,7 +177,7 @@ struct BannerView: View {
             }
         }()
         HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(tint).font(.title3)
+            Image(systemName: icon).foregroundStyle(tint).appFont(.title3)
             Text(banner.message).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             Spacer()
             if banner.showChecks { Button("Review Checks") { model.pane = .checks; model.banner = nil } }
@@ -212,11 +213,11 @@ struct StatusBar: View {
         HStack(spacing: 8) {
             if model.busy { ProgressView().controlSize(.small) }
             Text(model.status.isEmpty ? "\(model.data.transactions.count) transactions" : model.status)
-                .lineLimit(1).font(.callout).foregroundStyle(.secondary)
+                .lineLimit(1).appFont(.callout).foregroundStyle(.secondary)
             Spacer()
             Button { model.revealDataFolder() } label: {
                 Label(model.dataDirectory.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), systemImage: "folder")
-                    .font(.callout).lineLimit(1).truncationMode(.middle)
+                    .appFont(.callout).lineLimit(1).truncationMode(.middle)
             }
             .buttonStyle(.borderless).foregroundStyle(.secondary)
             .help("Data folder. Click to show in Finder; change it in Settings (⌘,).")
@@ -231,7 +232,7 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "doc.badge.plus").font(.system(size: 56)).foregroundStyle(.secondary)
-            Text("Import your transactions").font(.title)
+            Text("Import your transactions").appFont(.title)
             Text("Drop Trading 212 CSV exports anywhere in this window, or click Import.\nFirst time? Import your full trading history first.\nSee Home for step-by-step instructions.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Button("Import CSV…") { model.showImporter = true }.controlSize(.large)

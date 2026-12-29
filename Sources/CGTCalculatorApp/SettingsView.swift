@@ -5,10 +5,17 @@ import CGTEngine
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmReset = false
+    @AppStorage("textSize") private var textSize: TextSize = .large
 
     var body: some View {
         let s = model.data.settings
         Form {
+            Section("Appearance") {
+                Picker("Text size", selection: $textSize) {
+                    ForEach(TextSize.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
             Section("Tax rules") {
                 TextField("Annual exemption (€)", value: Binding(
                     get: { s.annualExemption },
@@ -59,7 +66,7 @@ struct SettingsView: View {
                 Text("Data")
             } footer: {
                 Text("Pick a folder your cloud drive syncs (e.g. Documents/CGT with Google Drive) to keep your data safe if the app or Mac is replaced. On a new Mac, choose the same folder and pick Open Existing Data. Backups are kept in its Backups subfolder. Avoid using the app on two Macs at the same time.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .appFont(.callout).foregroundStyle(.secondary)
             }
             Section("Tax rules and data") {
                 HStack {

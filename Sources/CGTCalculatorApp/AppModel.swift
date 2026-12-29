@@ -289,6 +289,14 @@ enum Fmt {
         guard let x else { return "-" }
         return euro.string(from: NSNumber(value: abs(x) < 0.005 ? 0 : x)) ?? "-"
     }
+    static let euroWhole: NumberFormatter = {
+        let f = NumberFormatter()
+        f.numberStyle = .currency; f.currencyCode = "EUR"; f.locale = Locale(identifier: "en_IE")
+        f.maximumFractionDigits = 0; f.minimumFractionDigits = 0
+        return f
+    }()
+    /// Whole-euro amount (CGT due is always a whole number).
+    static func whole(_ x: Double) -> String { euroWhole.string(from: NSNumber(value: x)) ?? "-" }
     static func num(_ x: Double, _ maxDigits: Int = 6) -> String {
         let f = NumberFormatter()
         f.numberStyle = .decimal; f.maximumFractionDigits = maxDigits; f.locale = Locale(identifier: "en_IE")
@@ -306,3 +314,47 @@ extension Color {
 }
 
 typealias Tx = CGTEngine.Transaction
+
+// MARK: - Typography (user-adjustable text size)
+
+enum TextSize: String, CaseIterable, Identifiable {
+    case standard, large, larger
+    var id: String { rawValue }
+    var scale: CGFloat {
+        switch self { case .standard: return 1.0; case .large: return 1.15; case .larger: return 1.3 }
+    }
+    var label: String {
+        switch self { case .standard: return "Standard"; case .large: return "Large"; case .larger: return "Larger" }
+    }
+}
+
+enum AppTextStyle {
+    case largeTitle, title, title2, title3, headline, body, callout, subheadline, caption, stat, statSmall, mono
+
+    func font(_ s: CGFloat) -> Font {
+        switch self {
+        case .largeTitle: return .system(size: 28 * s, weight: .bold)
+        case .title: return .system(size: 22 * s, weight: .semibold)
+        case .title2: return .system(size: 18 * s, weight: .semibold)
+        case .title3: return .system(size: 15 * s, weight: .semibold)
+        case .headline: return .system(size: 13 * s, weight: .semibold)
+        case .body: return .system(size: 13 * s)
+        case .callout: return .system(size: 12 * s)
+        case .subheadline: return .system(size: 11.5 * s)
+        case .caption: return .system(size: 11 * s)
+        case .stat: return .system(size: 28 * s, weight: .semibold, design: .rounded)
+        case .statSmall: return .system(size: 19 * s, weight: .semibold, design: .rounded)
+        case .mono: return .system(size: 12.5 * s, design: .monospaced)
+        }
+    }
+}
+
+struct AppFontModifier: ViewModifier {
+    @AppStorage("textSize") private var size: TextSize = .large
+    let style: AppTextStyle
+    func body(content: Content) -> some View { content.font(style.font(size.scale)) }
+}
+
+extension View {
+    func appFont(_ style: AppTextStyle) -> some View { modifier(AppFontModifier(style: style)) }
+}

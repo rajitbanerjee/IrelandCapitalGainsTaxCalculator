@@ -50,10 +50,10 @@ struct TransactionsView: View {
                                        systemImage: filter == .attention ? "checkmark.circle" : "magnifyingglass")
             } else {
                 Table(rows, selection: $selection, sortOrder: $sortOrder) {
-                    TableColumn("Date", value: \.time) { t in Text(Fmt.date(t.time)) }.width(min: 110, ideal: 125)
+                    TableColumn("Date (Irish time)", value: \.time) { t in Text(Fmt.date(t.time)) }.width(min: 110, ideal: 125)
                     TableColumn("Action", value: \.action) { t in Text(t.action).foregroundStyle(t.kind == .other ? .orange : .primary) }
                     TableColumn("Ticker", value: \.ticker) { t in Text(t.ticker).fontWeight(.medium) }.width(min: 50, ideal: 65)
-                    TableColumn("Name", value: \.name) { t in Text(t.name).foregroundStyle(.secondary) }
+                    TableColumn("Name", value: \.name) { t in NameCell(name: t.name, excluded: model.data.treatments[t.isin] == .excluded) }
                     TableColumn("Shares", value: \.shares) { t in Text(Fmt.num(t.shares)).monospacedDigit() }
                     TableColumn("Total", value: \.total) { t in Text("\(Fmt.num(t.total, 2)) \(t.totalCurrency)").monospacedDigit() }
                     TableColumn("FX to EUR") { t in
@@ -65,11 +65,6 @@ struct TransactionsView: View {
                         Text(t.kind == .buy || t.kind == .sell ? Fmt.eur(e) : "").monospacedDigit()
                             .foregroundStyle(e == nil ? .red : .primary)
                     }
-                    TableColumn("Tax") { t in
-                        if model.data.treatments[t.isin] == .excluded {
-                            Text("Excluded").foregroundStyle(.secondary).help("Not part of CGT (e.g. fund / ETF under exit tax)")
-                        }
-                    }.width(min: 55, ideal: 65)
                 }
                 .contextMenu(forSelectionType: Tx.ID.self) { ids in
                     if !ids.isEmpty {
@@ -121,9 +116,9 @@ struct FXSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Set FX rate for \(ids.count) transaction(s)").font(.headline)
+            Text("Set FX rate for \(ids.count) transaction(s)").appFont(.headline)
             Text("EUR per 1 unit of the transaction's Total currency (e.g. 1 GBP = 1.1469 EUR). Leave empty to use the ECB rate.")
-                .font(.callout).foregroundStyle(.secondary)
+                .appFont(.callout).foregroundStyle(.secondary)
             TextField("EUR per unit", value: $rate, format: .number.precision(.fractionLength(0...8)))
             HStack {
                 Spacer()
@@ -158,9 +153,9 @@ struct AddTransactionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Add transaction").font(.headline)
+            Text("Add transaction").appFont(.headline)
             Text("For trades not in a Trading 212 export (e.g. another broker, shares transferred in). Total must include all fees for a buy and be net of fees for a sale.")
-                .font(.callout).foregroundStyle(.secondary)
+                .appFont(.callout).foregroundStyle(.secondary)
             Form {
                 Picker("Type", selection: $kind) {
                     Text("Buy").tag(TxKind.buy); Text("Sell").tag(TxKind.sell)

@@ -18,7 +18,7 @@ struct DashboardContent: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let y = selected {
                     HStack {
-                        Text("Tax year").font(.title2)
+                        Text("Tax year").appFont(.title2)
                         Picker("", selection: Binding(get: { y.year }, set: { year = $0 })) {
                             ForEach(years.reversed()) { Text(String($0.year)).tag($0.year) }
                         }
@@ -34,11 +34,11 @@ struct DashboardContent: View {
                         PaymentBox(y: y).frame(width: 340)
                     }
                 }
-                Text("All years").font(.title3).padding(.top, 8)
+                Text("All years").appFont(.title3).padding(.top, 8)
                 AllYearsTable()
                     .frame(minHeight: CGFloat(80 + 28 * years.count))
                 Text("Calculation aid only. Check unusual items with Revenue guidance or a tax adviser before filing.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .appFont(.caption).foregroundStyle(.secondary)
             }
             .padding(20)
     }
@@ -49,14 +49,15 @@ struct YearCards: View {
     var body: some View {
         let c = y.computation
         HStack(spacing: 14) {
-            Card(title: "CGT for \(String(y.year))", value: Fmt.eur(c.tax), tint: c.tax > 0.005 ? .orange : .green,
-                 caption: c.net < 0 ? "Net loss, nothing due" : "Taxable \(Fmt.eur(c.taxable))")
-            Card(title: "Pay by 15 Dec \(String(y.year))", value: Fmt.eur(y.dueBy15Dec), tint: .primary,
+            Card(title: "CGT for \(String(y.year))", value: Fmt.whole(y.totalTax), tint: y.totalTax > 0 ? .orange : .green,
+                 caption: c.net < 0 ? "Net loss, nothing due"
+                    : (y.totalTax > 0 ? "Rounded up from \(Fmt.eur(y.exactTax))" : "Taxable \(Fmt.eur(c.taxable))"))
+            Card(title: "Pay by 15 Dec \(String(y.year))", value: Fmt.whole(y.dueBy15Dec), tint: .primary,
                  caption: "Disposals Jan–Nov")
-            Card(title: "Pay by 31 Jan \(String(y.year + 1))", value: Fmt.eur(y.dueBy31Jan), tint: .primary,
+            Card(title: "Pay by 31 Jan \(String(y.year + 1))", value: Fmt.whole(y.dueBy31Jan), tint: .primary,
                  caption: "Disposals in December")
             Card(title: "Losses carried forward", value: Fmt.eur(c.lossesCarriedForward), tint: .blue,
-                 caption: "Report on return by 31 Oct \(String(y.year + 1))")
+                 caption: "Report on CG1 by 31 Oct \(String(y.year + 1))")
         }
     }
 }
@@ -65,10 +66,10 @@ struct Card: View {
     let title: String, value: String, tint: Color, caption: String
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 26, weight: .semibold, design: .rounded)).foregroundStyle(tint)
+            Text(title).appFont(.subheadline).foregroundStyle(.secondary)
+            Text(value).appFont(.stat).foregroundStyle(tint)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(caption).font(.caption).foregroundStyle(.secondary)
+            Text(caption).appFont(.caption).foregroundStyle(.secondary)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,11 +99,12 @@ struct Breakdown: View {
                     line("  at \(Fmt.pct(b.rate)) (gains \(Fmt.eur(b.gains)))", "\(Fmt.eur(b.taxable)) → \(Fmt.eur(b.tax))")
                 }
                 Divider()
-                line("CGT", Fmt.eur(c.tax), bold: true)
+                line("CGT (exact)", Fmt.eur(c.tax))
+                line("CGT due (rounded up to whole euro)", Fmt.whole(y.totalTax), bold: true)
             }
             .padding(6)
             if !y.notes.isEmpty {
-                Text(y.notes.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                Text(y.notes.joined(separator: " · ")).appFont(.caption).foregroundStyle(.secondary).padding(.top, 4)
             }
         }
     }
@@ -121,29 +123,56 @@ struct PaymentBox: View {
 
     var body: some View {
         let p = model.payment(y.year)
+        let bal = p.balance(tax: y.totalTax)
         GroupBox("Payments & filing (your records)") {
             Form {
-                TextField("CGT paid (€)", value: Binding(
-                    get: { p.amountPaid },
-                    set: { var q = model.payment(y.year); q.amountPaid = $0; model.setPayment(y.year, q) }),
-                          format: .number.precision(.fractionLength(0...2)))
-                TextField("Date paid", text: Binding(
-                    get: { p.datePaid },
-                    set: { var q = model.payment(y.year); q.datePaid = $0; model.setPayment(y.year, q) }),
-                          prompt: Text("e.g. 2026-12-11"))
-                TextField("Return filed", text: Binding(
-                    get: { p.returnFiled },
-                    set: { var q = model.payment(y.year); q.returnFiled = $0; model.setPayment(y.year, q) }),
-                          prompt: Text("e.g. Form 11 on 2027-10-20"))
+                TextField("CGT paid (€)", value: binding(\.amountPaid), format: .number.precision(.fractionLength(0...2)))
+                DateField(label: "Date paid", value: binding(\.datePaid))
+                TextField("Surcharge / interest (€)", value: binding(\.surcharge), format: .number.precision(.fractionLength(0...2)))
+                    .help("Any late-filing surcharge or interest Revenue charged for this year")
+                DateField(label: "CG1 filed", value: binding(\.returnFiled))
                 LabeledContent("Balance") {
-                    let bal = y.totalTax - (p.amountPaid ?? 0)
-                    Text(Fmt.eur(bal)).monospacedDigit()
-                        .foregroundStyle(bal > 0.5 ? .orange : .primary)
+                    Text(bal > 0.004 ? "\(Fmt.eur(bal)) to pay" : (bal < -0.004 ? "\(Fmt.eur(-bal)) overpaid" : "Settled"))
+                        .fontWeight(.semibold).monospacedDigit()
+                        .foregroundStyle(bal > 0.004 ? .orange : .green)
                 }
             }
             .padding(6)
         }
     }
+
+    func binding<T>(_ kp: WritableKeyPath<Payment, T>) -> Binding<T> {
+        Binding(get: { model.payment(y.year)[keyPath: kp] },
+                set: { var q = model.payment(y.year); q[keyPath: kp] = $0; model.setPayment(y.year, q) })
+    }
+}
+
+/// Optional date stored as "yyyy-MM-dd": shows a date picker once set, with Set / Clear buttons.
+struct DateField: View {
+    let label: String
+    @Binding var value: String
+
+    var body: some View {
+        LabeledContent(label) {
+            HStack(spacing: 8) {
+                if let d = DateField.parse(value) {
+                    DatePicker("", selection: Binding(get: { d }, set: { value = DateField.format($0) }),
+                               displayedComponents: .date)
+                        .labelsHidden().datePickerStyle(.field)
+                    Button { value = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.borderless).help("Clear")
+                } else {
+                    Button("Set Date…") { value = DateField.format(Date()) }
+                }
+            }
+        }
+    }
+
+    static func parse(_ s: String) -> Date? {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = IrishDates.dublin
+        return f.date(from: String(s.prefix(10)))
+    }
+    static func format(_ d: Date) -> String { IrishDates.day(d) }
 }
 
 struct AllYearsTable: View {
@@ -154,8 +183,13 @@ struct AllYearsTable: View {
             TableColumn("Net gain/(loss)") { y in Text(Fmt.eur(y.computation.net)).foregroundStyle(Color.gain(y.computation.net)).monospacedDigit() }
             TableColumn("Losses b/f") { y in Text(Fmt.eur(y.computation.lossesBroughtForward)).monospacedDigit() }
             TableColumn("Taxable") { y in Text(Fmt.eur(y.computation.taxable)).monospacedDigit() }
-            TableColumn("CGT") { y in Text(Fmt.eur(y.totalTax)).monospacedDigit() }
-            TableColumn("Paid") { y in Text(Fmt.eur(model.payment(y.year).amountPaid)).monospacedDigit() }
+            TableColumn("CGT due") { y in Text(Fmt.whole(y.totalTax)).monospacedDigit().help("Exact: \(Fmt.eur(y.exactTax))") }
+            TableColumn("Surcharge") { y in Text(Fmt.eur(model.payment(y.year).surcharge ?? 0)).monospacedDigit() }
+            TableColumn("Paid") { y in Text(Fmt.eur(model.payment(y.year).amountPaid ?? 0)).monospacedDigit() }
+            TableColumn("Balance") { y in
+                let b = model.payment(y.year).balance(tax: y.totalTax)
+                Text(abs(b) < 0.005 ? "Settled" : Fmt.eur(b)).monospacedDigit().foregroundStyle(b > 0.004 ? .orange : .secondary)
+            }
             TableColumn("Losses c/f") { y in Text(Fmt.eur(y.computation.lossesCarriedForward)).monospacedDigit() }
             TableColumn("Status") { y in
                 let tags = Tags.year(y)
