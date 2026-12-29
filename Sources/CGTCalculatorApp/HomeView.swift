@@ -128,12 +128,12 @@ struct HomeContent: View {
                 Disclosure("Your data and backups") {
                     Bullet("Saved in \(model.dataDirectory.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).")
                     Bullet("Pick a cloud-synced folder in Settings (⌘,) to keep it safe across Macs.")
-                    Bullet("A backup is made before every import or delete. ⌥⌘Z undoes the last change.")
+                    Bullet("A backup is made before every import or delete. ⌘Z undoes changes, one at a time; ⇧⌘Z redoes.")
                     Bullet("Report losses on your CG1 even when no tax is due, so you can carry them forward.")
                 }
                 Divider()
                 Disclosure("Keyboard shortcuts") {
-                    Bullet("⌘O import · ⌘E export · ⌘1–⌘6 switch screens · ⌘, settings · ⌘? this guide")
+                    Bullet("⌘Z undo · ⇧⌘Z redo · ⌘O import · ⌘E export · ⌘1–⌘6 switch screens · ⌘, settings · ⌘? this guide")
                     Bullet("⌘+ / ⌘− zoom in and out · ⌘0 default size · ⇧⌘R reload data")
                 }
             }

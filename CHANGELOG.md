@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Undo is now a full undo/redo stack in the standard Edit menu: ⌘Z undoes changes one at a time
+  (e.g. several "Use ECB Rate" clicks), ⇧⌘Z redoes. Covers imports, adding/deleting transactions,
+  FX rate changes, exclusions, payments (typing in a field undoes as one step) and tax rules.
+  Replaces the single-step ⌥⌘Z "Undo Last Change". Fetched exchange rates are kept when undoing.
+
 ## [1.4.0] - 2026-12-29
 
 ### Fixed

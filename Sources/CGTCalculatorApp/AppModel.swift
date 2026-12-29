@@ -32,10 +32,14 @@ final class AppModel {
     var loadingMessage: String?
     var dataDirectory: URL = DataStore.directory
 
-    private var undoStack: [(label: String, data: AppData)] = []
+    /// The main window's undo manager (Edit → Undo ⌘Z / Redo ⇧⌘Z). Set by ContentView.
+    weak var undoManager: UndoManager? {
+        didSet { undoManager?.levelsOfUndo = 100 }
+    }
+    private var lastCoalesce: (key: String, at: Date)?
     private var lastSeenModification: Date?
 
-    var undoLabel: String? { undoStack.last?.label }
+    var canUndo: Bool { undoManager?.canUndo ?? false }
 
     init() {
         Task {
@@ -76,7 +80,7 @@ final class AppModel {
     func reloadFromDisk() async {
         guard loadingMessage == nil else { return }
         await load(message: "Reloading your data…")
-        undoStack.removeAll()
+        clearUndo()
         if loadError == nil { show(.success, "Reloaded \(data.transactions.count) transactions from \(dataDirectory.lastPathComponent).") }
         await fetchFX()
     }
@@ -131,16 +135,46 @@ final class AppModel {
               m > seen.addingTimeInterval(0.5) else { return }
         Task {
             await load(message: "Loading changes synced from another Mac…")
-            undoStack.removeAll()
+            clearUndo()
             if loadError == nil {
                 show(.success, "Reloaded data that changed in \(dataDirectory.lastPathComponent) (e.g. synced from another Mac).")
             }
         }
     }
 
-    private func checkpoint(_ label: String) {
-        undoStack.append((label, data))
-        if undoStack.count > 20 { undoStack.removeFirst() }
+    /// Records the current data so the change about to be made can be undone (and redone).
+    /// Edits with the same `coalesceKey` within 2 seconds (e.g. typing in a field) undo as one step.
+    private func checkpoint(_ label: String, coalesceKey: String? = nil) {
+        let now = Date()
+        if let key = coalesceKey, let last = lastCoalesce, last.key == key, now.timeIntervalSince(last.at) < 2 {
+            lastCoalesce = (key, now)
+            return
+        }
+        lastCoalesce = coalesceKey.map { ($0, now) }
+        registerUndo(label, restoring: data)
+    }
+
+    private func registerUndo(_ label: String, restoring snapshot: AppData) {
+        guard let um = undoManager else { return }
+        um.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated {
+                let undoing = model.undoManager?.isUndoing ?? true
+                let current = model.data
+                var restored = snapshot
+                restored.fx = current.fx // exchange rates are a cache, not an edit: keep what's been fetched
+                model.data = restored
+                model.lastCoalesce = nil
+                model.commit()
+                model.registerUndo(label, restoring: current) // the opposite action (redo, or undo again)
+                model.show(.success, "\(undoing ? "Undid" : "Redid") “\(label)”.")
+            }
+        }
+        um.setActionName(label)
+    }
+
+    private func clearUndo() {
+        undoManager?.removeAllActions()
+        lastCoalesce = nil
     }
 
     private func commit(backup: Bool = false) {
@@ -148,12 +182,7 @@ final class AppModel {
         save(); recompute()
     }
 
-    func undo() {
-        guard let last = undoStack.popLast() else { return }
-        data = last.data
-        commit()
-        show(.success, "Undid: \(last.label).")
-    }
+    func undo() { undoManager?.undo() }
 
     func show(_ kind: Banner.Kind, _ message: String, canUndo: Bool = false, showChecks: Bool = false) {
         banner = Banner(kind: kind, message: message, canUndo: canUndo, showChecks: showChecks)
@@ -168,7 +197,7 @@ final class AppModel {
 
     func importFiles(_ urls: [URL]) {
         guard !urls.isEmpty, loadingMessage == nil else { return }
-        checkpoint("import")
+        checkpoint("Import")
         DataStore.backup()
         var added = 0, dups = 0, ignored = 0
         var problems: [String] = []
@@ -215,7 +244,7 @@ final class AppModel {
     }
 
     func setFX(_ ids: Set<String>, rate: Double?) {
-        checkpoint("FX rate change")
+        checkpoint(rate == nil ? "Use ECB Rate" : "Set FX Rate")
         for i in data.transactions.indices where ids.contains(data.transactions[i].id) {
             data.transactions[i].fxToEUR = (data.transactions[i].totalCurrency == "EUR") ? nil : rate
         }
@@ -228,21 +257,21 @@ final class AppModel {
     // MARK: Edits
 
     func setTreatment(isins: Set<String>, _ t: TaxTreatment) {
-        checkpoint(t == .excluded ? "exclude from CGT" : "include in CGT")
+        checkpoint(t == .excluded ? "Exclude from CGT" : "Include in CGT")
         for isin in isins { data.treatments[isin] = t }
         commit()
         show(.success, t == .excluded ? "Excluded \(isins.count) share\(isins.count == 1 ? "" : "s") from CGT." : "Included in CGT.", canUndo: true)
     }
 
     func delete(_ ids: Set<String>) {
-        checkpoint("delete")
+        checkpoint(ids.count == 1 ? "Delete Transaction" : "Delete Transactions")
         data.transactions.removeAll { ids.contains($0.id) }
         commit(backup: true)
         show(.success, "Deleted \(ids.count) transaction\(ids.count == 1 ? "" : "s").", canUndo: true)
     }
 
     func add(_ t: Tx) {
-        checkpoint("add transaction")
+        checkpoint("Add Transaction")
         var t = t
         t.seq = data.nextSeq; data.nextSeq += 1
         data.transactions.append(t)
@@ -252,12 +281,21 @@ final class AppModel {
     }
 
     func payment(_ year: Int) -> Payment { data.payments[String(year)] ?? Payment() }
-    func setPayment(_ year: Int, _ p: Payment) { data.payments[String(year)] = p; save() }
+    func setPayment(_ year: Int, _ p: Payment) {
+        guard p != payment(year) else { return }
+        checkpoint("Edit \(year) Payment", coalesceKey: "payment-\(year)")
+        data.payments[String(year)] = p
+        save()
+    }
 
-    func updateSettings(_ s: TaxSettings) { data.settings = s; commit() }
+    func updateSettings(_ s: TaxSettings) {
+        checkpoint("Change Tax Rules", coalesceKey: "settings")
+        data.settings = s
+        commit()
+    }
 
     func resetAll() {
-        checkpoint("clear all data")
+        checkpoint("Clear All Data")
         DataStore.backup()
         data = AppData()
         commit()
@@ -313,7 +351,7 @@ final class AppModel {
         } catch {
             show(.error, "Couldn't change the data folder: \(error.localizedDescription)"); return
         }
-        undoStack.removeAll()
+        clearUndo()
         if replace {
             let current = data
             dataDirectory = DataStore.directory

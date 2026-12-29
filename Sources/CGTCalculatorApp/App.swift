@@ -28,11 +28,6 @@ struct IrelandCGTCalculatorApp: App {
                     .keyboardShortcut("e")
                     .disabled(model.data.transactions.isEmpty)
             }
-            CommandGroup(after: .undoRedo) {
-                Button(model.undoLabel.map { "Undo \($0.capitalized)" } ?? "Undo Last Change") { model.undo() }
-                    .keyboardShortcut("z", modifiers: [.command, .option])
-                    .disabled(model.undoLabel == nil)
-            }
             CommandGroup(before: .sidebar) {
                 ForEach(Array(Pane.allCases.enumerated()), id: \.element) { i, p in
                     Button(p.rawValue) { model.pane = p }
@@ -129,6 +124,7 @@ enum Pane: String, CaseIterable, Identifiable {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @State private var dropTargeted = false
 
     var body: some View {
@@ -203,6 +199,8 @@ struct ContentView: View {
                       allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { model.importFiles(urls) }
         }
+        .onAppear { model.undoManager = undoManager }
+        .onChange(of: undoManager) { _, um in model.undoManager = um }
         .sheet(isPresented: $model.showAdd) { AddTransactionSheet(prefill: model.addPrefill) }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -232,7 +230,7 @@ struct BannerView: View {
             Text(banner.message).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             Spacer()
             if banner.showChecks { Button("Review Checks") { model.pane = .checks; model.banner = nil } }
-            if banner.canUndo && model.undoLabel != nil { Button("Undo") { model.undo() } }
+            if banner.canUndo && model.canUndo { Button("Undo") { model.undo() } }
             Button { model.banner = nil } label: {
                 Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle())
             }

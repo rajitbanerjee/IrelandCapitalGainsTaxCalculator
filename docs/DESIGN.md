@@ -53,7 +53,7 @@ Based on the Apple Human Interface Guidelines (macOS) and Nielsen Norman Group's
 |---|---|
 | Visibility of system status | Banner after every import, delete or export. Status bar shows FX fetching and the data folder. The Checks badge shows the issue count. |
 | Match the real world | Plain-English labels ("Pay by 15 Dec"), euro formatting, Irish dates. |
-| User control and freedom | Undo (⌥⌘Z and a banner button), confirmations for destructive actions, automatic backups. |
+| User control and freedom | Multi-level undo and redo through the standard Edit menu (⌘Z / ⇧⌘Z, plus a banner button), confirmations for destructive actions, automatic backups. |
 | Consistency and standards | Standard sidebar with grouped sections, toolbar search, Settings at ⌘,, File/View/Help menus, ⌘1–⌘6 to switch screens, ⌘+ / ⌘− / ⌘0 zoom. |
 | Error prevention | Duplicate-safe import, a data file that fails to load is never overwritten, IE/LU funds flagged for review. |
 | Recognition over recall | Built-in Home guide, short status tags with full-text tooltips, a "Needs attention" filter. |

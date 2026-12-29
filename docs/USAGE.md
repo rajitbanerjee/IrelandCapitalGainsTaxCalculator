@@ -18,7 +18,7 @@ Data is saved as a single `data.json` file. By default it lives in `~/Library/Ap
 
 To protect it, open **Settings (⌘,) → Data → Choose Folder…** and pick a folder your cloud drive syncs, such as `Documents/CGT` with Google Drive. On a new Mac, choose the same folder and click **Open Existing Data**.
 
-A timestamped backup is written to `Backups/` before every import or delete, and ⌥⌘Z undoes the last change. If the file changes on disk (for example after a sync), the app reloads it automatically when you switch back to it. Files that a cloud drive still has to download are read in the background with a progress indicator, and **Data → Reload Data** (⇧⌘R) reads them again.
+A timestamped backup is written to `Backups/` before every import or delete, and ⌘Z undoes changes one at a time (⇧⌘Z redoes): imports, rate changes, deletions, exclusions, payments and tax rules. If the file changes on disk (for example after a sync), the app reloads it automatically when you switch back to it. Files that a cloud drive still has to download are read in the background with a progress indicator, and **Data → Reload Data** (⇧⌘R) reads them again.
 
 ## Command line
 
