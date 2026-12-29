@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  build:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -25,11 +26,48 @@ jobs:
           git -c http.extraHeader="$auth" fetch origin "$GITHUB_SHA"
           git checkout --detach "$GITHUB_SHA"
           git rev-parse --show-object-format
+
       - name: Toolchain
         run: swift --version
-      - name: Build
-        run: swift build
+
       - name: Self-tests
         run: make test
-      - name: Build app bundle
-        run: make app
+
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.${GITHUB_RUN_NUMBER}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Build universal app and DMG
+        env:
+          UNIVERSAL: "1"
+        run: |
+          ./scripts/build-app.sh
+          ./scripts/make-dmg.sh
+          lipo -info "dist/Ireland Capital Gains Tax Calculator.app/Contents/MacOS/IrelandCGTCalculator"
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: IrelandCapitalGainsTaxCalculator-${{ env.VERSION }}
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
