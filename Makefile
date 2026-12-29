@@ -1,7 +1,10 @@
-.PHONY: app test cli clean
+.PHONY: app dmg test cli clean
 
 app:
 	./scripts/build-app.sh
+
+dmg: app
+	./scripts/make-dmg.sh
 
 test:
 	swift run -c debug cgt-selftest
