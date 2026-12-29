@@ -1,0 +1,18 @@
+# Build output
+.build/
+dist/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+
+# macOS
+.DS_Store
+
+# Personal financial data: never commit broker exports, workbooks or app data
+*.csv
+!Tests/Fixtures/*.csv
+*.xlsx
+*.xls
+*.numbers
+data.json
