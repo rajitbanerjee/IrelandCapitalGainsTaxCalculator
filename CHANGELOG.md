@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Adjustable text size (Settings → Appearance), Large by default.
+- Visual Home page: status cards, step cards, key-date tiles, collapsible help.
+- Sale details in a right-hand inspector with figure tiles and matched-purchase cards.
+- Surcharge / interest field per tax year; balance = tax + surcharge − paid.
+- Date pickers for payment and CG1 filing dates.
+
+### Changed
+- CGT due is rounded up to the whole euro (exact figure still shown); 15 Dec / 31 Jan split uses whole euros.
+- Date columns are labelled "(Irish time)".
+- "Excluded" shown as a tag next to the name instead of a mostly empty Tax column.
+- Return wording now refers to CG1.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added
