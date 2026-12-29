@@ -6,7 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- README logo, screenshots and feature list; fictional demo portfolio (`Tests/Fixtures/demo-trading212.csv`, `scripts/make_demo_data.py`).
+- Downloadable DMG: `make dmg`; CI builds a universal DMG on every push and publishes a GitHub release for `v*` tags.
+- README logo, dark-mode screenshots and feature list; fictional demo portfolio (`Tests/Fixtures/demo-trading212.csv`, `scripts/make_demo_data.py`).
 - Search (ticker, name or ISIN) in Disposals and Holdings.
 - Adjustable text size (Settings → Appearance), Large by default.
 - Visual Home page: status cards, step cards, key-date tiles, collapsible help.
