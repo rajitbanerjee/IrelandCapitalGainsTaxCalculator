@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Zoom with ⌘+ / ⌘− (and ⌘=), ⌘0 for the default size; three more text sizes (Small, Largest, Huge).
+- Data → Reload Data (⇧⌘R).
+
+### Changed
+- Trade dates and times are shown in UTC everywhere (tables, sale details, Add Transaction, CSV exports), matching Trading 212.
+
+### Fixed
+- The app no longer freezes when opening a data folder in a cloud drive (e.g. Google Drive on a new Mac). The data file is read
+  in the background through file coordination, with a loading overlay, a 90-second timeout and a clear message; saving is
+  paused while loading so nothing can be overwritten. Writes are coordinated too.
+- A data file that exists but can't be read is reported instead of being treated as an empty folder.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added
@@ -22,7 +35,7 @@ All notable changes to this project are documented here. The format follows
 - CI: clone the SHA-256 repository with plain git (actions/checkout can't) and build on the macos-26 runner.
 - Dashboard calculation and payments panels use a shared card style.
 - CGT due is rounded up to the whole euro (exact figure still shown); 15 Dec / 31 Jan split uses whole euros.
-- Date columns are labelled "(Irish time)".
+- Trade dates and times are shown in UTC, as in Trading 212 exports; tax years and deadlines still use Irish dates.
 - "Excluded" shown as a tag next to the name instead of a mostly empty Tax column.
 - Return wording now refers to CG1.
 - Disposals details inspector is hidden until a sale is selected.
