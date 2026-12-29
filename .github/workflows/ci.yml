@@ -4,12 +4,29 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
-    runs-on: macos-15
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout initialises a SHA-1 repository, which cannot fetch from this
+      # SHA-256 repository, so clone with plain git instead.
+      - name: Checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64)"
+          git -c http.extraHeader="$auth" clone --no-checkout "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git -c http.extraHeader="$auth" fetch origin "$GITHUB_SHA"
+          git checkout --detach "$GITHUB_SHA"
+          git rev-parse --show-object-format
+      - name: Toolchain
+        run: swift --version
       - name: Build
         run: swift build
       - name: Self-tests
