@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
 ### Changed
 - ECB rates are used as EUR per unit rounded to 4 decimal places, matching the ECB website (e.g. 1 / 1.0939 USD = 0.9142). Your own rates are used and shown as entered.
 
